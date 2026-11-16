@@ -292,6 +292,8 @@ typedef struct
     char cardFile1[MAX_PATH_LENGTH];
     char cardFile2[MAX_PATH_LENGTH];
     char idCardFolder[MAX_PATH_LENGTH];
+    char arcServer[MAX_PATH_LENGTH];  // [Cards] ARCSERVER: host[:port] keeping the Initial D 4/5 cards
+    char aimeAccessCode[32];           // [Cards] AIME_ACCESS_CODE: the 20 digits picking the player's card
     int emulateJVS;
     int fullscreen;
     int aspectRatio; // ASPECT_*

@@ -8,6 +8,7 @@
 #endif
 #include <glad/gl.h>
 #include <stdbool.h>
+#include "../../minhook/include/MinHook.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/types.h>
@@ -390,10 +391,52 @@ int patchSO(uintptr_t base, const char *soPath)
 }
 #endif
 
+// Initial D 5, a new card's home area (seqCreateCard::tickHomeAreaInfo): with the server box in use, the screen
+// shows the home area at this+0x98, an index into the areas from region 0x2f (CHN) to 0x35 ("***", the export's
+// default). The constructor sets it (ALL.Net region - 0x2f) only when ALL.Net is authorized at that moment, and
+// checkAuthResponce leaves the region unset for country JPN: the index was then garbage and the game crashed
+// reading the area's name right after the driver's name. An index out of 0..6 becomes 6, "***".
+#define ID5_HOME_AREA_OFFSET 0x98
+#define ID5_HOME_AREAS 7
+static void (*id5TickHomeAreaInfoOri)(void *self) = NULL;
+
+static void id5TickHomeAreaInfo(void *self)
+{
+    int32_t *area = (int32_t *)((uint8_t *)self + ID5_HOME_AREA_OFFSET);
+    if (*area < 0 || *area >= ID5_HOME_AREAS)
+    {
+        log_warn("Initial D 5: home area %d out of range, \"***\" used", *area);
+        *area = ID5_HOME_AREAS - 1;
+    }
+    id5TickHomeAreaInfoOri(self);
+}
+
+static void id5HomeAreaFix(void)
+{
+    uint8_t *fn = (uint8_t *)findStaticFnAddr("_ZN13seqCreateCard16tickHomeAreaInfoEv");
+    if (!fn)
+        return;
+    // The read this hook guards: mov edx,[esi+0x98]; lea eax,[edx+edx]
+    static const uint8_t read[] = {0x8b, 0x96, ID5_HOME_AREA_OFFSET, 0x00, 0x00, 0x00, 0x8d, 0x04, 0x12};
+    for (int i = 0; i < 0x600; i++)
+    {
+        if (memcmp(fn + i, read, sizeof(read)) == 0)
+        {
+            if (MH_CreateHook(fn, (void *)id5TickHomeAreaInfo, (void **)&id5TickHomeAreaInfoOri) != MH_OK)
+                log_warn("Initial D 5: home area hook failed");
+            return;
+        }
+    }
+    log_warn("Initial D 5: seqCreateCard::tickHomeAreaInfo not recognized, home area not guarded");
+}
+
 int initPatch()
 {
     EmulatorConfig *config = getConfig();
     int GPUVendor = getConfig()->GPUVendor;
+
+    if (config->gameGroup == GROUP_ID5)
+        id5HomeAreaFix();
 
     switch (gId)
     {

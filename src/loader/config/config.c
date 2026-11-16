@@ -169,6 +169,8 @@ void setDefaultValues(EmulatorConfig *cfg)
     strcpy(cfg->cardFile1, "Card_01.crd");
     strcpy(cfg->cardFile2, "Card_02.crd");
     strcpy(cfg->idCardFolder, "");
+    strcpy(cfg->arcServer, "");
+    strcpy(cfg->aimeAccessCode, "");
     cfg->emulateJVS = 1;
     cfg->fullscreen = 0;
     cfg->aspectRatio = ASPECT_ORIGINAL;
@@ -459,6 +461,8 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
     getString(ini, "Cards", "CARDFILE_01", config->cardFile1, MAX_PATH_LENGTH);
     getString(ini, "Cards", "CARDFILE_02", config->cardFile2, MAX_PATH_LENGTH);
     getString(ini, "Cards", "ID_CARDFOLDER", config->idCardFolder, MAX_PATH_LENGTH);
+    getString(ini, "Cards", "ARCSERVER", config->arcServer, MAX_PATH_LENGTH);
+    getString(ini, "Cards", "AIME_ACCESS_CODE", config->aimeAccessCode, sizeof(config->aimeAccessCode));
 
     // [Paths]
     getString(ini, "Paths", "JVS_PATH", config->jvsPath, MAX_PATH_LENGTH);

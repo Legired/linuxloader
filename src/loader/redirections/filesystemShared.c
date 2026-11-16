@@ -21,6 +21,7 @@
 #include "../hardware/lindbergh/securityBoard.h"
 #include "../hardware/lindbergh/eeprom.h"
 #include "../hardware/lindbergh/cardReader.h"
+#include "../hardware/lindbergh/idCardServer.h"
 #include "../hardware/lindbergh/motionBoard.h"
 #include "../hardware/lindbergh/touchScreen.h"
 #include "../hardware/lindbergh/driveBoard.h"
@@ -598,7 +599,9 @@ FILE *sharedFopen(const char *restrict pathname, const char *restrict mode)
                 }
 
                 snprintf(newPathname, newPathnameLen, fmt, getConfig()->idCardFolder, PATH_SEPARATOR, pathname);
-                return fopen(newPathname, mode);
+                FILE *card = fopen(newPathname, mode);
+                idCardServerOpened(card, newPathname, mode); // sent to ArcServer once closed
+                return card;
             }
         }
     }
@@ -771,7 +774,9 @@ int sharedFclose(FILE *stream)
             return r;
         }
     }
-    return _fclose(stream);
+    int r = _fclose(stream);
+    idCardServerClosed(stream);
+    return r;
 }
 
 #ifdef _WIN32
