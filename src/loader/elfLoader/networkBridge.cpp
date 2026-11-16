@@ -474,7 +474,10 @@ static const struct sockaddr *toServer(const void *address, struct sockaddr_in *
     if (!idArcadeRedirect())
         return via;
     const struct sockaddr_in *in = (const struct sockaddr_in *)via;
-    if (!in || in->sin_family != AF_INET || idKeepLocal(ntohl(in->sin_addr.s_addr)))
+    // The shop's server box is looked for by a broadcast to STORE_NETMONITOR_PORT + 1 (13346): ArcServer answers
+    // as the box (Id45ServerBox), so that one goes to it even when sent to the store LAN
+    bool serverBox = in && in->sin_family == AF_INET && ntohs(in->sin_port) == 13346;
+    if (!in || in->sin_family != AF_INET || (!serverBox && idKeepLocal(ntohl(in->sin_addr.s_addr))))
         return via;
     uint16_t port = ntohs(in->sin_port);
     idResolveServer();
