@@ -74,6 +74,9 @@ static int bridgeFtruncate(int fd, int32_t length)
     return _chsize(fd, length);
 }
 
+extern "C" int llIsSocketFd(int fd);
+extern "C" SOCKET llFdSocket(int fd);
+
 namespace FileSystemBridge
 {
 
@@ -976,6 +979,14 @@ extern "C"
             serialPortSetNonBlocking(fd, (va_arg(args, int) & 04000) != 0);
             va_end(args);
             return 0;
+        }
+        if (llIsSocketFd(fd) && cmd == 4) // F_SETFL on a socket: O_NONBLOCK is FIONBIO
+        {
+            va_list args;
+            va_start(args, cmd);
+            u_long nonBlocking = (va_arg(args, int) & 04000) != 0;
+            va_end(args);
+            return ioctlsocket(llFdSocket(fd), FIONBIO, &nonBlocking) == 0 ? 0 : -1;
         }
         if (fd == 0 && cmd == 4) // F_SETFL
         {

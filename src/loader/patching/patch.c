@@ -430,13 +430,41 @@ static void id5HomeAreaFix(void)
     log_warn("Initial D 5: seqCreateCard::tickHomeAreaInfo not recognized, home area not guarded");
 }
 
+// Initial D 5 with the server box in use (isUseServerBox): seqInitNetwork::tickInitStoreNetwork waits up to 180 s
+// (add eax,0x2bf20) for the shop's server box (cStoreMonitor), "Initializing IN-SHOP Network...", then goes on without
+// it. There is no box here: 5 s, then ALL.Net (ArcServer) as before.
+static void id5StoreNetworkWait(void)
+{
+    // The step's own function, and its copy inlined in seqInitNetwork::onTick (the one that runs)
+    static const char *fns[] = {"_ZN14seqInitNetwork20tickInitStoreNetworkEv", "_ZN14seqInitNetwork6onTickEPv"};
+    static const uint8_t wait[] = {0x05, 0x20, 0xbf, 0x02, 0x00};
+    int patched = 0;
+    for (int f = 0; f < 2; f++)
+    {
+        uint8_t *fn = (uint8_t *)findStaticFnAddr(fns[f]);
+        for (int i = 0; fn && i < 0x600; i++)
+        {
+            if (memcmp(fn + i, wait, sizeof(wait)) == 0)
+            {
+                patchMemoryFromString((size_t)(fn + i + 1), "88130000"); // 5000 ms
+                patched++;
+            }
+        }
+    }
+    if (patched == 0)
+        log_warn("Initial D 5: tickInitStoreNetwork not recognized, the server box wait stays 180 s");
+}
+
 int initPatch()
 {
     EmulatorConfig *config = getConfig();
     int GPUVendor = getConfig()->GPUVendor;
 
     if (config->gameGroup == GROUP_ID5)
+    {
         id5HomeAreaFix();
+        id5StoreNetworkWait();
+    }
 
     switch (gId)
     {
@@ -1801,7 +1829,7 @@ int initPatch()
             patchMemoryFromString(0x0845843b, "eb60");         // tickInitAddress
             patchMemoryFromString(0x08455584, "C0270900");     // tickInitStoreNetwork
             detourFunction(0x08943eb6, stubRetZero);           // amOsinfoExecDhcpNic
-            detourFunction(0x085135e0, stubRetZero);           // isUseServerBox
+            detourFunction(0x085135e0, stubRetOne);            // isUseServerBox: online, ArcServer answers ALL.Net and INID
             patchMemoryFromString(0x084592be, "30B5E3");       // seqInitWheel
             detourFunction(0x084fa3ae, stubRetZero);           // doesNeedRollerCleaning
             detourFunction(0x084fa3ca, stubRetZero);           // doesNeedStockerCleaning
@@ -1904,7 +1932,7 @@ int initPatch()
             patchMemoryFromString(0x084587cb, "eb60");         // tickInitAddress
             patchMemoryFromString(0x08455914, "C0270900");     // tickInitStoreNetwork
             detourFunction(0x08944106, stubRetZero);           // amOsinfoExecDhcpNic
-            detourFunction(0x08513810, stubRetZero);           // isUseServerBox
+            detourFunction(0x08513810, stubRetOne);            // isUseServerBox: online, ArcServer answers ALL.Net and INID
             patchMemoryFromString(0x0845964e, "40b3e3");       // seqInitWheel
             detourFunction(0x084fa5de, stubRetZero);           // doesNeedRollerCleaning
             detourFunction(0x084fa5fa, stubRetZero);           // doesNeedStockerCleaning
@@ -2172,7 +2200,7 @@ int initPatch()
 
             patchMemoryFromString(0x0845493b, "eb60"); // tickInitAddress
             detourFunction(0x0893dd02, stubRetZero);   // amOsinfoExecDhcpNic
-            detourFunction(0x0850fba0, stubRetZero);   // isUseServerBox
+            detourFunction(0x0850fba0, stubRetOne);    // isUseServerBox: online, ArcServer answers ALL.Net and INID
 
             // Mesa Patches
             if (GPUVendor != NVIDIA_GPU)

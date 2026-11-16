@@ -1,5 +1,7 @@
 #if defined(_WIN32) || defined(__MINGW32__)
 // #include <mutex>
+#include <io.h>
+#include <fcntl.h>
 #include <algorithm>
 #include <vector>
 #include "networkBridge.hpp"
@@ -10,6 +12,9 @@
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#ifndef AF_UNIX
+#define AF_UNIX 1
+#endif
 #include <mutex>
 #include <cerrno>
 #include <cstdint>
@@ -116,6 +121,50 @@ static int mapWSAErrorToErrno(int wsaError)
     }
 }
 
+// Initial D 4/5: small descriptors for sockets. Windows' socket handles are in the thousands, past the 1024 bits of
+// Linux's fd_set: the game's FD_SET on one wrote past its set, on its own stack (its ALL.Net HTTP client crashed after
+// connect). Each socket gets a C library descriptor of its own (opened on NUL, so the number is unique and below the
+// handles) and every bridge turns it back into the socket.
+#define LL_SOCKET_FDS 1024
+static SOCKET llFdSock[LL_SOCKET_FDS];
+
+extern "C" SOCKET llFdSocket(int fd)
+{
+    if (fd >= 0 && fd < LL_SOCKET_FDS && llFdSock[fd])
+        return llFdSock[fd];
+    return (SOCKET)(unsigned int)fd;
+}
+
+extern "C" int llIsSocketFd(int fd)
+{
+    return fd >= 0 && fd < LL_SOCKET_FDS && llFdSock[fd] != 0;
+}
+
+extern "C" int llCloseSocketFd(int fd)
+{
+    SOCKET s = llFdSock[fd];
+    llFdSock[fd] = 0;
+    _close(fd);
+    return closesocket(s) == 0 ? 0 : -1;
+}
+
+static bool idArcadeRedirect();
+
+static SOCKET llSocketFd(SOCKET s)
+{
+    if (s == INVALID_SOCKET || !idArcadeRedirect())
+        return s;
+    int fd = _open("NUL", _O_RDWR | _O_BINARY);
+    if (fd < 0 || fd >= LL_SOCKET_FDS)
+    {
+        if (fd >= 0)
+            _close(fd);
+        return s;
+    }
+    llFdSock[fd] = s;
+    return (SOCKET)fd;
+}
+
 // getaddrinfo's answer in Linux i386's layout: ai_addr comes before ai_canonname there, after it in Windows', and
 // AF_INET6 is 10 (Raw Thrills' Cruis'n Blast, its HASP runtime)
 struct LinuxAddrinfo
@@ -129,6 +178,72 @@ struct LinuxAddrinfo
 #define LINUX_AF_INET6 10
 #define LINUX_AI_NUMERICSERV 0x400
 
+// Initial D 4 and 5 keep Sega's hostnames in initialD.ini. Those, and the public addresses behind
+// them, are the ArcServer: [Cards] ARCSERVER's host when it is set, else this PC. The store LAN
+// (192.168.0.0/16) and the loader's own 10.x address stay.
+static char idServerHost[256];
+static uint32_t idServerIp = 0; // network order, 0 until resolved
+
+static void idResolveServer()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    strcpy(idServerHost, "127.0.0.1");
+    idServerIp = htonl(INADDR_LOOPBACK);
+    EmulatorConfig *cfg = getConfig();
+    if (!cfg || cfg->arcServer[0] == '\0')
+        return;
+    char host[256];
+    strncpy(host, cfg->arcServer, sizeof(host) - 1);
+    host[sizeof(host) - 1] = '\0';
+    char *colon = strrchr(host, ':');
+    if (colon)
+        *colon = '\0';
+    addrinfo hints = {}, *res = nullptr;
+    hints.ai_family = AF_INET;
+    if (getaddrinfo(host, nullptr, &hints, &res) == 0 && res)
+    {
+        idServerIp = ((sockaddr_in *)res->ai_addr)->sin_addr.s_addr;
+        in_addr a;
+        a.s_addr = idServerIp;
+        strncpy(idServerHost, inet_ntoa(a), sizeof(idServerHost) - 1);
+        freeaddrinfo(res);
+        log_info("Initial D: Sega's servers are ArcServer at %s", idServerHost);
+    }
+    else
+        log_warn("Initial D: ARCSERVER host %s not found, Sega's servers are this PC", host);
+}
+
+static bool idArcadeRedirect()
+{
+    EmulatorConfig *cfg = getConfig();
+    if (!cfg)
+        return false;
+    switch (cfg->gameGroup)
+    {
+    case GROUP_ID4_EXP:
+    case GROUP_ID4_JAP:
+    case GROUP_ID5:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static const char *idServerName(const char *name)
+{
+    if (!name || !idArcadeRedirect())
+        return name;
+    if (strstr(name, "naominet.jp") || strstr(name, "sega-initiald.net") || strstr(name, "sega.co.jp"))
+    {
+        idResolveServer();
+        return idServerHost;
+    }
+    return name;
+}
+
 static int bridgeGetaddrinfo(const char *node, const char *service, const LinuxAddrinfo *hints, LinuxAddrinfo **result)
 {
     addrinfo winHints = {}, *winResult = nullptr;
@@ -139,7 +254,7 @@ static int bridgeGetaddrinfo(const char *node, const char *service, const LinuxA
         winHints.ai_socktype = hints->socktype;
         winHints.ai_protocol = hints->protocol;
     }
-    int status = getaddrinfo(node, service, hints ? &winHints : nullptr, &winResult);
+    int status = getaddrinfo(idServerName(node), service, hints ? &winHints : nullptr, &winResult);
     if (status != 0)
     {
         *result = nullptr;
@@ -179,6 +294,7 @@ static void bridgeFreeaddrinfo(LinuxAddrinfo *list)
 }
 
 extern "C" int bridgeShutdown(SOCKET s, int how);
+static struct hostent *bridgeGethostbyname(const char *name);
 
 namespace NetworkBridge
 {
@@ -215,7 +331,7 @@ namespace NetworkBridge
         MAP("gethostbyname_r", bridgeGethostbyname_r);
         MAP("gethostbyaddr_r", bridgeGethostbyaddr_r);
         MAP("gethostbyaddr", bridgeGethostbyaddr_r);
-        MAP("gethostbyname", bridgeGethostbyname_r);
+        MAP("gethostbyname", bridgeGethostbyname);
         MAP("gethostname", bridgeGethostname);
         MAP("getservbyname", bridgeGethostbyname_r);
     }
@@ -338,6 +454,40 @@ static const struct sockaddr *toThisPc(const void *address, struct sockaddr_in *
     return (const struct sockaddr *)copy;
 }
 
+static bool idKeepLocal(uint32_t hostOrder)
+{
+    if (hostOrder == 0)
+        return true;
+    unsigned top = hostOrder >> 24;
+    if (top == 127 || top == 10)
+        return true;
+    if ((hostOrder & 0xffff0000) == 0xc0a80000 || (hostOrder & 0xffff0000) == 0xa9fe0000)
+        return true;
+    if ((hostOrder >> 28) == 0xe)
+        return true;
+    return false;
+}
+
+static const struct sockaddr *toServer(const void *address, struct sockaddr_in *copy)
+{
+    const struct sockaddr *via = toThisPc(address, copy);
+    if (!idArcadeRedirect())
+        return via;
+    const struct sockaddr_in *in = (const struct sockaddr_in *)via;
+    if (!in || in->sin_family != AF_INET || idKeepLocal(ntohl(in->sin_addr.s_addr)))
+        return via;
+    uint16_t port = ntohs(in->sin_port);
+    idResolveServer();
+    char from[32];
+    strncpy(from, inet_ntoa(in->sin_addr), sizeof(from) - 1);
+    from[sizeof(from) - 1] = '\0';
+    log_info(">>> id4/id5 %s:%u -> %s:%u", from, port, idServerHost, port);
+    if (via != (const struct sockaddr *)copy)
+        *copy = *in;
+    copy->sin_addr.s_addr = idServerIp;
+    return (const struct sockaddr *)copy;
+}
+
 extern "C" SOCKET bridgeSocket(int af, int type, int protocol)
 {
     log_info(">>> socket called: af=%d, type=%d, protocol=%d", af, type, protocol);
@@ -347,15 +497,32 @@ extern "C" SOCKET bridgeSocket(int af, int type, int protocol)
         errno = mapWSAErrorToErrno(WSAGetLastError());
         return (SOCKET)-1;
     }
+    s = llSocketFd(s);
     log_info(">>> socket EXIT: returning %lld", (long long)s);
     return s;
 }
 
 extern "C" int bridgeConnect(SOCKET s, const struct sockaddr *name, int namelen)
 {
-    log_info(">>> connect called: socket=%lld", (long long)s);
+    s = llFdSocket((int)s);
+    if (name && namelen >= 2 && *(const unsigned short *)name == AF_UNIX)
+    {
+        const char *path = namelen > 2 ? (const char *)name + 2 : "";
+        log_info(">>> connect called: socket=%lld AF_UNIX path=%s", (long long)s, path);
+        // Linux sockaddr_un is not a Winsock address: connect() there returns WSAENETDOWN
+        // (10050). A missing socket file is ENOENT, which is what aksusbd's clients expect.
+        errno = 2; // ENOENT
+        log_info(">>> connect EXIT: returning -1 (ENOENT)");
+        return -1;
+    }
     struct sockaddr_in local;
-    int ret = connect(s, toThisPc(name, &local), namelen);
+    const struct sockaddr *to = toServer(name, &local);
+    if (to && to->sa_family == AF_INET)
+        log_info(">>> connect called: socket=%lld to %s:%u", (long long)s, inet_ntoa(((const sockaddr_in *)to)->sin_addr),
+                 ntohs(((const sockaddr_in *)to)->sin_port));
+    else
+        log_info(">>> connect called: socket=%lld", (long long)s);
+    int ret = connect(s, to, namelen);
     if (ret == SOCKET_ERROR)
     {
         // A non-blocking connect in progress is WSAEWOULDBLOCK on Windows, EINPROGRESS on Linux
@@ -368,6 +535,7 @@ extern "C" int bridgeConnect(SOCKET s, const struct sockaddr *name, int namelen)
 
 extern "C" int bridgeBind(SOCKET s, const struct sockaddr *name, int namelen)
 {
+    s = llFdSocket((int)s);
     log_info(">>> bind called: socket=%lld", (long long)s);
     struct sockaddr_in any;
     const struct sockaddr_in *in = (const struct sockaddr_in *)name;
@@ -389,6 +557,7 @@ extern "C" int bridgeBind(SOCKET s, const struct sockaddr *name, int namelen)
 
 extern "C" int bridgeListen(SOCKET s, int backlog)
 {
+    s = llFdSocket((int)s);
     log_info(">>> listen called: socket=%lld, backlog=%d", (long long)s, backlog);
     int ret = listen(s, backlog);
     if (ret == SOCKET_ERROR)
@@ -401,6 +570,7 @@ extern "C" int bridgeListen(SOCKET s, int backlog)
 
 extern "C" SOCKET bridgeAccept(SOCKET s, struct sockaddr *addr, int *addrlen)
 {
+    s = llFdSocket((int)s);
     log_info(">>> accept ENTRY: socket=%lld (THIS MAY BLOCK!)", (long long)s);
     SOCKET ret = accept(s, addr, addrlen);
     if (ret == INVALID_SOCKET)
@@ -410,11 +580,12 @@ extern "C" SOCKET bridgeAccept(SOCKET s, struct sockaddr *addr, int *addrlen)
     }
     fromThisPc(addr);
     log_info(">>> accept EXIT: returning %lld (WSAError=%d)", (long long)ret, ret == INVALID_SOCKET ? WSAGetLastError() : 0);
-    return ret;
+    return llSocketFd(ret);
 }
 
 extern "C" int bridgeRecv(SOCKET s, char *buf, int len, int flags)
 {
+    s = llFdSocket((int)s);
     log_info(">>> recv ENTRY: socket=%lld, len=%d (THIS MAY BLOCK!)", (long long)s, len);
 
     if (flags & 0x40)
@@ -433,6 +604,7 @@ extern "C" int bridgeRecv(SOCKET s, char *buf, int len, int flags)
 
 extern "C" int bridgeSend(SOCKET s, const char *buf, int len, int flags)
 {
+    s = llFdSocket((int)s);
     log_info(">>> send called: socket=%lld, len=%d", (long long)s, len);
 
     flags &= ~(0x4000 | 0x40);
@@ -448,6 +620,7 @@ extern "C" int bridgeSend(SOCKET s, const char *buf, int len, int flags)
 
 extern "C" int bridgeRecvfrom(SOCKET s, char *buf, int len, int flags, struct sockaddr *from, int *fromlen)
 {
+    s = llFdSocket((int)s);
     log_info(">>> recvfrom ENTRY: socket=%lld, len=%d (THIS MAY BLOCK!)", (long long)s, len);
     if (flags & 0x40)
         flags &= ~0x40;
@@ -464,10 +637,16 @@ extern "C" int bridgeRecvfrom(SOCKET s, char *buf, int len, int flags, struct so
 
 extern "C" int bridgeSendto(SOCKET s, const char *buf, int len, int flags, const struct sockaddr *to, int tolen)
 {
-    log_info(">>> sendto called: socket=%lld, len=%d", (long long)s, len);
+    s = llFdSocket((int)s);
+    const struct sockaddr_in *in = (const struct sockaddr_in *)to;
+    if (in && tolen >= (int)sizeof(struct sockaddr_in) && in->sin_family == AF_INET)
+        log_info(">>> sendto called: socket=%lld, len=%d, to %s:%u", (long long)s, len, inet_ntoa(in->sin_addr),
+                 ntohs(in->sin_port));
+    else
+        log_info(">>> sendto called: socket=%lld, len=%d, family=%d", (long long)s, len, to ? to->sa_family : -1);
     flags &= ~(0x4000 | 0x40);
     struct sockaddr_in local;
-    int ret = sendto(s, buf, len, flags, toThisPc(to, &local), tolen);
+    int ret = sendto(s, buf, len, flags, toServer(to, &local), tolen);
     if (ret == SOCKET_ERROR)
     {
         errno = mapWSAErrorToErrno(WSAGetLastError());
@@ -508,6 +687,7 @@ static bool msghdrToWsabuf(const LinuxMsghdr *msg, WSABUF *bufs, DWORD maxBufs)
 
 extern "C" int bridgeSendmsg(SOCKET s, const LinuxMsghdr *msg, int flags)
 {
+    s = llFdSocket((int)s);
     WSABUF bufs[16];
     if (!msghdrToWsabuf(msg, bufs, 16))
     {
@@ -517,7 +697,7 @@ extern "C" int bridgeSendmsg(SOCKET s, const LinuxMsghdr *msg, int flags)
     DWORD sent = 0;
     const struct sockaddr_in *to = (const struct sockaddr_in *)msg->msg_name;
     struct sockaddr_in local;
-    if (WSASendTo(s, bufs, msg->msg_iovlen, &sent, flags & ~(0x4000 | 0x40), toThisPc(msg->msg_name, &local),
+    if (WSASendTo(s, bufs, msg->msg_iovlen, &sent, flags & ~(0x4000 | 0x40), toServer(msg->msg_name, &local),
                   msg->msg_name ? (int)msg->msg_namelen : 0, NULL, NULL) == SOCKET_ERROR)
     {
         int error = WSAGetLastError();
@@ -533,6 +713,7 @@ extern "C" int bridgeSendmsg(SOCKET s, const LinuxMsghdr *msg, int flags)
 
 extern "C" int bridgeRecvmsg(SOCKET s, LinuxMsghdr *msg, int flags)
 {
+    s = llFdSocket((int)s);
     WSABUF bufs[16];
     if (!msghdrToWsabuf(msg, bufs, 16))
     {
@@ -569,6 +750,7 @@ extern "C" int bridgeRecvmsg(SOCKET s, LinuxMsghdr *msg, int flags)
 // Winsock's shutdown is __stdcall, the games call it as cdecl; SHUT_RD, SHUT_WR, SHUT_RDWR are SD_RECEIVE, SD_SEND, SD_BOTH
 extern "C" int bridgeShutdown(SOCKET s, int how)
 {
+    s = llFdSocket((int)s);
     log_info(">>> shutdown: socket=%lld, how=%d", (long long)s, how);
     if (shutdown(s, how) == SOCKET_ERROR)
     {
@@ -580,6 +762,7 @@ extern "C" int bridgeShutdown(SOCKET s, int how)
 
 extern "C" int bridgeGetsockname(SOCKET s, struct sockaddr *addr, int *addrlen)
 {
+    s = llFdSocket((int)s);
     if (getsockname(s, addr, addrlen) == SOCKET_ERROR)
     {
         errno = mapWSAErrorToErrno(WSAGetLastError());
@@ -645,6 +828,7 @@ struct LinuxTimeval
 
 extern "C" int bridgeSetsockopt(SOCKET s, int level, int optname, const char *optval, int optlen)
 {
+    s = llFdSocket((int)s);
     log_info(">>> setsockopt called: socket=%lld, level=%d, optname=%d", (long long)s, level, optname);
 
     if (!linuxSockopt(level, optname))
@@ -698,6 +882,7 @@ extern "C" int bridgeSetsockopt(SOCKET s, int level, int optname, const char *op
 
 extern "C" int bridgeGetsockopt(SOCKET s, int level, int optname, char *optval, int *optlen)
 {
+    s = llFdSocket((int)s);
     log_info(">>> getsockopt called: socket=%lld, level=%d, optname=%d", (long long)s, level, optname);
 
     if (!linuxSockopt(level, optname))
@@ -732,22 +917,83 @@ extern "C" int bridgeGetsockopt(SOCKET s, int level, int optname, char *optval, 
     return ret;
 }
 
+// Linux i386's struct hostent: int h_addrtype and h_length, where Windows' are shorts. Copying Windows' as it is
+// gave the game h_addrtype 0x40002 instead of AF_INET: Initial D 5's ALL.Net thread refused naominet.jp's answer
+// and asked again forever, so it never sent PowerOn.
+struct LinuxHostent
+{
+    char *h_name;
+    char **h_aliases;
+    int32_t h_addrtype;
+    int32_t h_length;
+    char **h_addr_list;
+};
+
+// Windows' answer laid out in buf as Linux's: the addresses, their list, an empty alias list, the name
+static bool toLinuxHostent(const struct hostent *he, LinuxHostent *out, char *buf, size_t buflen)
+{
+    int count = 0;
+    while (he->h_addr_list && he->h_addr_list[count] && count < 16)
+        count++;
+    size_t len = he->h_length > 0 ? (size_t)he->h_length : 4;
+    size_t nameLen = he->h_name ? strlen(he->h_name) + 1 : 1;
+    size_t need = count * len + (count + 1) * sizeof(char *) + sizeof(char *) + nameLen + 2 * sizeof(char *);
+    if (!out || !buf || buflen < need)
+        return false;
+    uintptr_t p = ((uintptr_t)buf + sizeof(char *) - 1) & ~(uintptr_t)(sizeof(char *) - 1);
+    char **list = (char **)p;
+    char **aliases = list + count + 1;
+    char *data = (char *)(aliases + 1);
+    for (int i = 0; i < count; i++)
+    {
+        memcpy(data, he->h_addr_list[i], len);
+        list[i] = data;
+        data += len;
+    }
+    list[count] = nullptr;
+    aliases[0] = nullptr;
+    memcpy(data, he->h_name ? he->h_name : "", nameLen);
+    out->h_name = data;
+    out->h_aliases = aliases;
+    out->h_addrtype = he->h_addrtype;
+    out->h_length = (int32_t)len;
+    out->h_addr_list = list;
+    return true;
+}
+
 int NetworkBridge::bridgeGethostbyname_r(const char *name, void *ret, char *buf, size_t buflen, void **result, int *h_errnop)
 {
     std::lock_guard<std::mutex> lock(g_net_mutex);
-    struct hostent *he = gethostbyname(name);
+    struct hostent *he = gethostbyname(idServerName(name));
+    if (result)
+        *result = nullptr;
     if (!he)
     {
         if (h_errnop)
-            *h_errnop = WSAGetLastError();
-        if (result)
-            *result = nullptr;
+            *h_errnop = 1; // HOST_NOT_FOUND
         return -1;
     }
-    memcpy(ret, he, sizeof(struct hostent));
+    if (!toLinuxHostent(he, (LinuxHostent *)ret, buf, buflen))
+    {
+        if (h_errnop)
+            *h_errnop = 3; // NO_RECOVERY
+        return 34; // ERANGE
+    }
     if (result)
         *result = ret;
     return 0;
+}
+
+// gethostbyname: one argument, a static answer (it shared gethostbyname_r's bridge, a six-argument function)
+static struct hostent *bridgeGethostbyname(const char *name)
+{
+    static LinuxHostent answer;
+    static char buf[512];
+    std::lock_guard<std::mutex> lock(g_net_mutex);
+    struct hostent *he = gethostbyname(idServerName(name));
+    if (!he || !toLinuxHostent(he, &answer, buf, sizeof(buf)))
+        return nullptr;
+    return (struct hostent *)&answer;
 }
 
 int NetworkBridge::bridgeGethostbyaddr_r(const void *addr, int len, int type, void *ret, char *buf, size_t buflen, void **result,

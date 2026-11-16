@@ -793,8 +793,14 @@ int sysVirtualClose(int fd);
 int bridgeSend(SOCKET s, const char *buf, int len, int flags);
 int bridgeRecv(SOCKET s, char *buf, int len, int flags);
 
+SOCKET llFdSocket(int fd);
+int llIsSocketFd(int fd);
+int llCloseSocketFd(int fd);
+
 static int isWinsockHandle(int fd)
 {
+    if (llIsSocketFd(fd)) // a socket's small descriptor (networkBridge.cpp)
+        return 1;
     // A descriptor the C library has open is a file, whatever its number: a socket's handle can carry the same value
     // (Ring Riders' model files were read with recv, which waited)
     if (fd >= 0 && _get_osfhandle(fd) != -1)
@@ -836,6 +842,11 @@ int sharedClose(int fd)
     }
 
 #ifndef __linux__
+    if (llIsSocketFd(fd))
+    {
+        log_info(">>> close: socket=%d", fd);
+        return llCloseSocketFd(fd);
+    }
     if (isWinsockHandle(fd))
     {
         log_info(">>> close: socket=%d", fd);
@@ -1226,7 +1237,7 @@ static int windowsSocketIoctl(int fd, unsigned long int request, void *argp)
     if (request == LINUX_FIONBIO || request == LINUX_FIONREAD)
     {
         u_long value = (request == LINUX_FIONBIO && argp) ? (u_long)(*(int *)argp != 0) : 0;
-        if (ioctlsocket((SOCKET)fd, request == LINUX_FIONBIO ? FIONBIO : FIONREAD, &value) != 0)
+        if (ioctlsocket(llFdSocket(fd), request == LINUX_FIONBIO ? FIONBIO : FIONREAD, &value) != 0)
             return -1;
         if (request == LINUX_FIONREAD && argp)
             *(int *)argp = (int)value;
@@ -1380,6 +1391,59 @@ static int serialPortSelect(int nfds, fd_set *readfds, fd_set *writefds, fd_set 
         Sleep(1);
     }
 }
+
+// A select on Winsock sockets (Initial D 4/5's ALL.Net HTTP client waits for its non-blocking connect with one). The
+// handles Windows gives are past Linux's 1024-bit fd_set: the game sets and reads those bits past its set all the same,
+// so they are read and written there too, up to nfds. -1 when the sets hold no socket.
+static int winsockSelect(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struct timeval *timeout)
+{
+    fd_set r, w, e;
+    FD_ZERO(&r);
+    FD_ZERO(&w);
+    FD_ZERO(&e);
+    int any = 0;
+    for (int fd = 0; fd < nfds && fd < 0x10000; fd++)
+    {
+        int inR = readfds && LINUX_FD_ISSET_BIT(fd, readfds), inW = writefds && LINUX_FD_ISSET_BIT(fd, writefds),
+            inE = exceptfds && LINUX_FD_ISSET_BIT(fd, exceptfds);
+        if (!(inR || inW || inE) || !isWinsockHandle(fd))
+            continue;
+        SOCKET s = llFdSocket(fd);
+        if (inR && r.fd_count < FD_SETSIZE)
+            FD_SET(s, &r);
+        if (inW && w.fd_count < FD_SETSIZE)
+            FD_SET(s, &w);
+        if (inE && e.fd_count < FD_SETSIZE)
+            FD_SET(s, &e);
+        any = 1;
+    }
+    if (!any)
+        return -1;
+    int ret = select(0, &r, &w, &e, (const struct timeval *)timeout);
+    if (ret == SOCKET_ERROR)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    int ready = 0;
+    for (int fd = 0; fd < nfds && fd < 0x10000; fd++)
+    {
+        SOCKET s = llFdSocket(fd);
+        if (readfds && LINUX_FD_ISSET_BIT(fd, readfds) && !FD_ISSET(s, &r))
+            LINUX_FD_CLR_BIT(fd, readfds);
+        if (writefds && LINUX_FD_ISSET_BIT(fd, writefds) && !FD_ISSET(s, &w))
+            LINUX_FD_CLR_BIT(fd, writefds);
+        if (exceptfds && LINUX_FD_ISSET_BIT(fd, exceptfds) && !FD_ISSET(s, &e))
+            LINUX_FD_CLR_BIT(fd, exceptfds);
+    }
+    for (u_int i = 0; i < r.fd_count; i++)
+        ready++;
+    for (u_int i = 0; i < w.fd_count; i++)
+        ready++;
+    for (u_int i = 0; i < e.fd_count; i++)
+        ready++;
+    return ready;
+}
 #endif
 
 static int (*_select)(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struct timeval *timeout) = NULL;
@@ -1427,6 +1491,13 @@ int sharedSelect(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds,
 
 #ifdef __linux__
     return _select(nfds, readfds, writefds, exceptfds, timeout);
+#else
+    if (gGrp == GROUP_ID5 || gGrp == GROUP_ID4_EXP || gGrp == GROUP_ID4_JAP)
+    {
+        int sockets = winsockSelect(nfds, readfds, writefds, exceptfds, timeout);
+        if (sockets >= 0)
+            return sockets;
+    }
 #endif
     return 0;
 }
