@@ -236,7 +236,7 @@ static bool upload(void)
         return false;
     }
     setPending(false);
-    log_info("ID card server: card %s saved on %s:%d", code, host, port);
+    log_warn("ID card server: card %s saved on %s:%d", code, host, port);
     return true;
 }
 
@@ -341,12 +341,12 @@ void idCardServerInit(void)
     uploadWanted = SDL_CreateSemaphore(0);
     SDL_DetachThread(SDL_CreateThread(uploadThread, "idCardServer", NULL));
 
-    log_info("ID card server: %s card of %s on %s:%d, kept in %s", family, code, host, port, folder);
+    log_warn("ID card server: %s card of %s on %s:%d, kept in %s", family, code, host, port, folder);
 
     // A card written while the server could not be reached is sent first: it is newer than the server's
     if (fileSize(pendingPath) >= 0 && fileSize(cardPath) == idCardSize)
     {
-        log_info("ID card server: the last card was not sent, sending it");
+        log_warn("ID card server: the last card was not sent, sending it");
         upload();
         return;
     }
@@ -364,7 +364,7 @@ void idCardServerInit(void)
             fwrite(buf, 1, n, f);
             fclose(f);
         }
-        log_info("ID card server: card read (%d bytes)", n);
+        log_warn("ID card server: card read (%d bytes)", n);
     }
     else if (status == 200)
         log_error("ID card server: the server's card has %d bytes, this game's cards have %d; local copy kept", n,
@@ -378,7 +378,7 @@ void idCardServerInit(void)
             upload();
         }
         else
-            log_info("ID card server: no card yet for %s, the game will hand out a new one", code);
+            log_warn("ID card server: no card yet for %s, the game will hand out a new one", code);
     }
     else
         log_warn("ID card server: %s:%d did not answer (%d), playing with the copy kept here", host, port, status);
