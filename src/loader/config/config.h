@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SDL3/SDL_keycode.h>
+#include "iniParser.h"
 #include <stdint.h>
 #include <sys/types.h>
 
@@ -85,6 +86,7 @@
 #define SEGABOOT_2_6 0x0030                                       // DVP-????
 #define SEGA_RACE_TV_SBPF 0xb30ab16a                              // DVP-0044
 #define TOKYO_COP 0x0bbe26aa                                      // Gaelco PC, Tokyo Cop
+#define CRUISN_BLAST 0xddaf18ba                                   // Raw Thrills, Cruis'n Blast 1.25 (the dump of `game`)
 #define THE_HOUSE_OF_THE_DEAD_4_SBLC_REVA 0x226281ad              // DVP-0003A
 #define THE_HOUSE_OF_THE_DEAD_4_SBLC_REVA_TEST 0x1d1160aa         // DVP-0003A
 #define THE_HOUSE_OF_THE_DEAD_4_SBLC_REVB 0xad652b5               // DVP-0003B
@@ -119,6 +121,14 @@
 #define VIRTUA_TENNIS_3_SBKX_REVB_TEST 0xc689beeb                      // DVP-0005B
 #define VIRTUA_TENNIS_3_SBKX_REVC 0x55345ed0                           // DVP-0005C
 #define VIRTUA_TENNIS_3_SBKX_REVC_TEST 0xdd7c4fea                      // DVP-0005C
+
+typedef enum
+{
+    SATELLITE = 0x80,
+    SERVER = 0x81,
+    TV = 0x82,
+    TERMINAL = 0x83
+} VF5CabinetMode;
 
 typedef enum
 {
@@ -307,12 +317,14 @@ typedef struct
     int internalWidth;  // WIDTH as the ini gives it, the game's render width; 0 for AUTO, the game's native one
     int internalHeight; // HEIGHT, likewise
     int displayMode; // DISPLAY_*, -1 when only FULLSCREEN was given
+    int displayIndex; // DISPLAY_INDEX, the screen the window opens on: 0 the first
     char eepromPath[MAX_PATH_LENGTH];
     char sramPath[MAX_PATH_LENGTH];
     char libCgPath[MAX_PATH_LENGTH];
     char jvsPath[MAX_PATH_LENGTH];
     char serial1Path[MAX_PATH_LENGTH];
     char serial2Path[MAX_PATH_LENGTH];
+    char tempWrites[1024]; // [Paths] TEMP_WRITES: the files still written when the write folder is refused (writeDir.c)
     int width;
     int height;
     int boostRenderRes;
@@ -325,6 +337,7 @@ typedef struct
     GameRegion region;
     int freeplay;
     int showDebugMessages;
+    int logFile; // LOG_FILE: the console's lines of a run also in linuxloader.log (log/logFile.c), at its start
     int useAltJvsPassthrough;
     char *gameID;
     char *gameTitle;
@@ -338,6 +351,7 @@ typedef struct
     JVSIOType jvsIOType;
     int hummerFlickerFix;
     int keepAspectRatio;
+    int scalingFilterNearest;
     int fpsLimiter;
     float fpsTarget;
     int lgjRenderWithMesa;
@@ -347,7 +361,7 @@ typedef struct
     float idSteeringPercentageReduction;
     int phScreenMode;
     int phTestScreenSingle;
-    int phUseZink;
+    VF5CabinetMode vf5CabinetMode;
     int disableBuiltinFont;
     int disableBuiltinLogos;
     int hideCursor;
@@ -365,8 +379,15 @@ typedef struct
     int outputsNetworkUdpPort;
     int ffbStrength;
     int ffbInvert; // [ForceFeedback] FFB_INVERT: the drive board's torque pushes the other way
+    // [ForceFeedback] FFB_CONSTANT_GAIN, FFB_SPRING_GAIN, FFB_DAMPER_GAIN, FFB_SINE_GAIN: each effect's own gain, in
+    // percent, on top of FFB_STRENGTH
+    int ffbConstantGain;
+    int ffbSpringGain;
+    int ffbDamperGain;
+    int ffbSineGain;
+    char ffbDevice[128]; // [ForceFeedback] FFB_DEVICE: AUTO or the name of the device the effects go to
     char gamesDir[MAX_PATH_LENGTH]; // [Launcher] GAMES_DIR: the folder the game picker lists
-    char language[8];               // [Launcher] LANGUAGE: auto, en or fr
+    char language[16];              // [Launcher] LANGUAGE: auto, en or a lang/*.po's name (fr)
     int settingsMenu;               // [Launcher] SETTINGS_MENU: Tab opens the settings over a running game
     char idIpSeat1[16];
     char idIpSeat2[16];
@@ -380,9 +401,11 @@ typedef struct
     char tooSpicyIpCab1[16];
     char tooSpicyIpCab2[16];
     char srtvIP[16];
+    char localLinkIP[16]; // [Network] LOCAL_LINK_ADDRESS: this copy's address on a link on one PC (127.0.0.2...)
     float cpuFreqGhz;
     ArcadeInputs arcadeInputs;
     int inputMode; // 0 = both, 1 = SDL, 2 = EVDEV only
+    int buttonsFromOne; // the controls page numbers a joystick's buttons from 1 (Windows, vJoy), controls.ini from 0 (SDL)
     int skipOutrunCabinetCheck;
     float whiteBorderPercentage;
     float blackBorderPercentage;
@@ -391,6 +414,12 @@ typedef struct
     int gsevoCrosshairAlwaysOn;
     int gsevoCrosshairAlwaysOff;
     int noCardReader; // Maximum Tune 3: played as with CARD R/W OFF (its card reader-printer is not emulated)
+    // Dead Heat and Maximum Heat 3D's camera, [Game.<short name>] CAMERA: AUTO (the PC's first camera, else the still
+    // picture), PICTURE (always the still picture), OFF (no camera, as before), or a camera's name; CAMERA_PICTURE: the
+    // still picture, a JPG or PNG (none: black)
+    char camera[MAX_PATH_LENGTH];
+    char cameraPicture[MAX_PATH_LENGTH];
+    int stereo3d; // Maximum Heat 3D: its stereoscopic picture (lines for each eye in turn), off: 2D
     char p1CrossHairPath[MAX_PATH_LENGTH];
     char p2CrossHairPath[MAX_PATH_LENGTH];
     int customCrossHairWidth;
@@ -406,11 +435,16 @@ extern "C" {
 int initConfig(const char *configFilePath);
 // --set SECTION.KEY=VALUE on the command line: applied over the ini file's values (initConfig)
 void configAddOverride(const char *assignment);
+// Those settings written over an ini's values: initConfig's, and the log file's choice before the game starts
+void configApplyOverrides(IniConfig *ini);
 // The ini file the game's settings came from: the one given, or <short name>.ini beside linuxloader.ini for this game
 const char *getConfigFilePath(void);
 void setDefaultValues(EmulatorConfig *cfg);
 EmulatorConfig *getConfig();
 int loadConfigFile(const char *configFilePath);
+// The settings of the game crc32 names as it reads them from configFilePath, [Game.<short name>] included (the picker's
+// "Game options" window): 1 for a game not known
+int loadGameConfigFile(const char *configFilePath, uint32_t crc32);
 char *getGameName();
 char *getDvpName();
 void formatWindowTitle(char *buffer, size_t size, double fps);

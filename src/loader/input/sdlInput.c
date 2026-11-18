@@ -26,6 +26,7 @@
 #include "sdlInput.h"
 #include "../hardware/lindbergh/jvs.h"
 #include "../log/log.h"
+#include "../redirections/writeDir.h"
 #include "../hardware/lindbergh/touchScreen.h"
 #include "../graphics/sdlCalls.h"
 #include "../mainShared.h"
@@ -80,14 +81,15 @@ extern bool sdlInputInitialized;
 extern Dest dest;
 
 extern int phX, phY, phW, phH;
+extern int phYWin;
 int phIsDragging = 0;
 
-extern bool mj4MousePressed;
-int mj4MouseX = 0;
-int mj4MouseY = 0;
+extern bool eloMousePressed;
+int eloMouseX = 0;
+int eloMouseY = 0;
 extern int drawableW;
 extern int drawableH;
-extern bool mj4TouchedInsideScreen;
+extern bool eloTouchedInsideScreen;
 
 extern bool gTriggerInsertKey;
 
@@ -265,10 +267,9 @@ int initSdlInput(const char *controlsPath)
     initActionProperties();
 
     // Load control bindings from specified file on tries to load it from the current folder, otherwise use defaults.
-    struct stat buffer;
     IniConfig *ini;
     int isProfileLoaded = 0;
-    if (stat(controlsPath, &buffer) == 0)
+    if (fileExists(controlsPath))
     {
         log_debug("controls config file loaded from %s\n", controlsPath);
         ini = iniLoad(controlsPath);
@@ -400,6 +401,11 @@ int initSdlInput(const char *controlsPath)
                 if (sdlJoysticks.controllers[internal_index] || sdlJoysticks.joysticks[internal_index])
                 {
                     sdlJoysticks.joysticksCount++;
+                }
+                else // its inputs never reach the game (a device another program holds: a loader left running)
+                {
+                    log_error("Controller of P%d ('%s') not opened: %s", player, SDL_GetJoystickNameForID(deviceIndex),
+                              SDL_GetError());
                 }
             }
         }
@@ -736,6 +742,65 @@ void initActionProperties()
         gActionProperties[SYSTEM][LA_Test].isToggle = true;
 }
 
+// SDL names the keypad keys "Keypad 7", "Keypad +"... which can't be written in controls.ini
+// ('+' and ',' are separators), so they are also accepted as KEY_KP_7, KEY_KP_PLUS...
+static const struct
+{
+    const char *name;
+    SDL_Scancode scancode;
+} gKeypadNames[] = {
+    {"KP_0", SDL_SCANCODE_KP_0},         {"KP_1", SDL_SCANCODE_KP_1},           {"KP_2", SDL_SCANCODE_KP_2},
+    {"KP_3", SDL_SCANCODE_KP_3},         {"KP_4", SDL_SCANCODE_KP_4},           {"KP_5", SDL_SCANCODE_KP_5},
+    {"KP_6", SDL_SCANCODE_KP_6},         {"KP_7", SDL_SCANCODE_KP_7},           {"KP_8", SDL_SCANCODE_KP_8},
+    {"KP_9", SDL_SCANCODE_KP_9},         {"KP_PLUS", SDL_SCANCODE_KP_PLUS},     {"KP_MINUS", SDL_SCANCODE_KP_MINUS},
+    {"KP_MULTIPLY", SDL_SCANCODE_KP_MULTIPLY}, {"KP_DIVIDE", SDL_SCANCODE_KP_DIVIDE}, {"KP_PERIOD", SDL_SCANCODE_KP_PERIOD},
+    {"KP_COMMA", SDL_SCANCODE_KP_COMMA}, {"KP_ENTER", SDL_SCANCODE_KP_ENTER},   {"KP_EQUALS", SDL_SCANCODE_KP_EQUALS},
+};
+
+/**
+ * @brief Converts the name after KEY_ to a scancode. Accepts SDL scancode names, the KP_ keypad
+ * names above, and '_' in place of spaces (e.g. Left_Shift).
+ * @return The scancode, or SDL_SCANCODE_UNKNOWN if the name is not recognised.
+ */
+SDL_Scancode keyNameToScancode(const char *name)
+{
+    if (SDL_strcasecmp(name, "Comma") == 0)
+        return SDL_SCANCODE_COMMA;
+
+    for (size_t i = 0; i < sizeof(gKeypadNames) / sizeof(gKeypadNames[0]); i++)
+    {
+        if (SDL_strcasecmp(name, gKeypadNames[i].name) == 0)
+            return gKeypadNames[i].scancode;
+    }
+
+    SDL_Scancode scancode = SDL_GetScancodeFromName(name);
+    if (scancode == SDL_SCANCODE_UNKNOWN && strchr(name, '_'))
+    {
+        char spaced[64];
+        snprintf(spaced, sizeof(spaced), "%s", name);
+        for (char *p = spaced; *p; p++)
+        {
+            if (*p == '_')
+                *p = ' ';
+        }
+        scancode = SDL_GetScancodeFromName(spaced);
+    }
+    return scancode;
+}
+
+/**
+ * @brief Returns the name to use after KEY_ for a scancode, the KP_ name for keypad keys.
+ */
+const char *scancodeToKeyName(SDL_Scancode scancode)
+{
+    for (size_t i = 0; i < sizeof(gKeypadNames) / sizeof(gKeypadNames[0]); i++)
+    {
+        if (gKeypadNames[i].scancode == scancode)
+            return gKeypadNames[i].name;
+    }
+    return SDL_GetScancodeName(scancode);
+}
+
 /**
  * @brief Adds a new control binding to the appropriate lookup table.
  * It also checks for and reports any conflicts where a single physical input
@@ -759,7 +824,7 @@ void addBinding(ControlBinding binding)
                 if (binding.sdlId < SDL_SCANCODE_COUNT)
                 {
                     pair = &gKeyBindings[binding.sdlId];
-                    snprintf(inputName, sizeof(inputName), "KEY_%s", SDL_GetScancodeName((SDL_Scancode)binding.sdlId));
+                    snprintf(inputName, sizeof(inputName), "KEY_%s", scancodeToKeyName((SDL_Scancode)binding.sdlId));
                 }
                 break;
             case INPUT_TYPE_MOUSE_BUTTON:
@@ -1034,11 +1099,9 @@ void parseSdlSource(const char *token, JVSPlayer player, LogicalAction action, i
 
     if (strncmp(mutableToken, "KEY_", 4) == 0)
     {
-        map.type = INPUT_TYPE_KEY;
-        if (strcmp(mutableToken + 4, "Comma") == 0 || strcmp(mutableToken + 4, "COMMA") == 0)
-            map.sdlId = SDL_SCANCODE_COMMA;
-        else
-            map.sdlId = SDL_GetScancodeFromName(mutableToken + 4);
+        map.sdlId = keyNameToScancode(mutableToken + 4);
+        if (map.sdlId != SDL_SCANCODE_UNKNOWN)
+            map.type = INPUT_TYPE_KEY;
     }
     else if (strncmp(mutableToken, "GC", 2) == 0)
     {
@@ -1049,13 +1112,18 @@ void parseSdlSource(const char *token, JVSPlayer player, LogicalAction action, i
             map.deviceIndex = devId;
             if (strcmp(typeStr, "BUTTON") == 0)
             {
-                map.type = INPUT_TYPE_GAMEPAD_BUTTON;
-                map.sdlId = SDL_GetGamepadButtonFromString(nameStr);
+                SDL_GamepadButton button = SDL_GetGamepadButtonFromString(nameStr);
+                if (button != SDL_GAMEPAD_BUTTON_INVALID)
+                {
+                    map.type = INPUT_TYPE_GAMEPAD_BUTTON;
+                    map.sdlId = button;
+                }
             }
-            else if (strcmp(typeStr, "AXIS") == 0)
+            else if (strcmp(typeStr, "AXIS") == 0 && SDL_GetGamepadAxisFromString(nameStr) != SDL_GAMEPAD_AXIS_INVALID)
             {
                 map.type = INPUT_TYPE_GAMEPAD_AXIS;
                 map.sdlId = SDL_GetGamepadAxisFromString(nameStr);
+                bool isTrigger = (map.sdlId == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || map.sdlId == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
                 // Check for axis mode suffixes
                 if (strstr(mutableToken, "_POSITIVE_SIDE"))
                 {
@@ -1082,6 +1150,12 @@ void parseSdlSource(const char *token, JVSPlayer player, LogicalAction action, i
                 {
                     map.axisMode = AXIS_MODE_DIGITAL;
                     map.axisThreshold = -1;
+                }
+                else if (isTrigger && gJvsMap[player][action].call_type == JVS_CALL_SWITCH)
+                {
+                    // A trigger bound to a button acts as a button press (same as _POSITIVE)
+                    map.axisMode = AXIS_MODE_DIGITAL;
+                    map.axisThreshold = 1;
                 }
                 else
                 {
@@ -1172,6 +1246,8 @@ void parseSdlSource(const char *token, JVSPlayer player, LogicalAction action, i
     }
     if (map.type != INPUT_TYPE_NONE)
         addBinding(map);
+    else
+        log_warn("Unknown input '%s' in controls file, it will be ignored.", token);
 }
 
 /**
@@ -1221,6 +1297,10 @@ int getJoystickID(SDL_JoystickID instance_id)
  */
 JVSPlayer fixPlayerForAction(LogicalAction action, int player)
 {
+    // Namco's N2 board and Gaelco's board read player 1's buttons only: remapPerGame puts these actions there
+    if (gGrp == GROUP_DEAD_HEAT || gGrp == GROUP_GAELCO)
+        return (JVSPlayer)player;
+
     if (action == LA_Boost)
         return PLAYER_2;
 
@@ -1339,7 +1419,7 @@ int loadProfileFromIni(const IniSection *section)
         if (action == LA_ExitGame)
             exitGameFound = true;
 
-        if (player != SYSTEM && (action != LA_Card1Insert || action != LA_Card2Insert))
+        if (player != SYSTEM && (action != LA_Card1Insert && action != LA_Card2Insert))
             player = fixPlayerForAction(action, player);
 
         if (action == LA_Card2Insert && gameType == DIGITAL)
@@ -1956,16 +2036,17 @@ void processSdlEvent(const SDL_Event *e)
                         updateBindingState(binding, isActive, isActive ? 1.0f : 0.0f);
                         // Special behavior for shooting games requiring explicit mouse clicks
                         int x, y;
+                        float touchX = 0.0f, touchY = 0.0f;
+                        blitWindowToRender(e->motion.x, e->motion.y, &touchX, &touchY);
                         if (gId == PRIMEVAL_HUNT_SBPP && getConfig()->emulateTouchscreen &&
-                            phIsInsideTouchScreen(e->motion.x, e->motion.y, &x, &y))
+                            phIsInsideTouchScreen(touchX, touchY, &x, &y))
                         {
                             phTouchClick(x, y, e->type);
                             phIsDragging = isActive;
                         }
                         else
                         {
-                            if (e->button.button == SDL_BUTTON_RIGHT &&
-                                (gId == RAMBO_SBQL || gId == RAMBO_SBSS_CHINA || gId == TOO_SPICY_SBMV) && isActive)
+                            if (e->button.button == SDL_BUTTON_RIGHT && gId == TOO_SPICY_SBMV && isActive)
                             {
                                 ActionState *state = &gActionStates[binding->player][LA_GunX];
                                 state->analogValue = -1;
@@ -1984,7 +2065,9 @@ void processSdlEvent(const SDL_Event *e)
                     }
                 }
                 if (gameType == MAHJONG && getConfig()->emulateTouchscreen)
-                    handleMahjongTouch(e, drawableW, drawableH);
+                    handleEloTouch(e, drawableW, drawableH);
+                if (gGrp == GROUP_VF5 && getConfig()->vf5CabinetMode == TERMINAL)
+                    handleEloTouch(e, drawableW, drawableH);
             }
         }
         break;
@@ -1996,14 +2079,19 @@ void processSdlEvent(const SDL_Event *e)
 
             if (gId == PRIMEVAL_HUNT_SBPP)
             {
+                float tX = mX, tY = mY;
+                blitWindowToRender(mX, mY, &tX, &tY);
                 int x, y;
-                if (phIsDragging && phIsInsideTouchScreen(mX, mY, &x, &y))
+                if (phIsDragging && phIsInsideTouchScreen(tX, tY, &x, &y))
                     phTouchClick(x, y, e->type);
 
-                int motX = mX, motY = mY;
-                phTouchScreenCursor(mX, mY, &motX, &motY);
-                posX = ((float)(motX - phX) / (float)phW);
-                posY = ((float)(motY - phY) / (float)phH);
+                int motX = tX, motY = tY;
+                phTouchScreenCursor(tX, tY, &motX, &motY);
+                /* phYWin, not phY: phY is the GL viewport offset (bottom-up), the mouse is top-down. */
+                int gunW = phW > 0 ? phW : renderWidth;
+                int gunH = phH > 0 ? phH : renderHeight;
+                posX = ((float)(motX - phX) / (float)gunW);
+                posY = ((float)(motY - phYWin) / (float)gunH);
             }
             else
             {
@@ -2032,7 +2120,7 @@ void processSdlEvent(const SDL_Event *e)
             if (gameType == SHOOTING && (posX <= 0.01 || posX >= 0.99 || posY <= 0.01 || posY >= 0.99))
             {
                 outOfBounds[reloadPlayer] = true;
-                if (gId == RAMBO_SBQL || gId == RAMBO_SBSS_CHINA || gId == TOO_SPICY_SBMV)
+                if (gId == TOO_SPICY_SBMV)
                 {
                     if (bindingX->type != INPUT_TYPE_NONE)
                     {
@@ -2460,6 +2548,12 @@ void saveGuidsToIni()
     // only the GUIDs, in the game's folder, was then found by the settings' Controls page, without a binding to map.
     if (!gLoadedControlsPath[0])
         return;
+    // A write folder refused: controls.ini is the loader's own, only read
+    if (writeDirRefused())
+    {
+        log_warn("write folder refused: the controllers' GUIDs not written into %s", gLoadedControlsPath);
+        return;
+    }
     printf("Saving updated controller GUIDs to %s...\n", gLoadedControlsPath);
     IniConfig *ini = iniLoad(gLoadedControlsPath);
     if (!ini)
@@ -2758,6 +2852,26 @@ void sdlInputAgentList(void (*emit)(const char *name, AgentInputKind kind, void 
                                   : action == LA_Steer                ? AGENT_INPUT_AXIS
                                                                        : AGENT_INPUT_ANALOG;
             emit(name, kind, context);
+        }
+    }
+}
+
+// Every input the game reads, in its table's order, with the value it reads now: after the bindings, dead zones and
+// inversions, or as the agent holds it. The name is controls.ini's without the player
+void sdlInputGameInputs(void (*emit)(int player, const char *name, GameInputKind kind, int value, void *context), void *context)
+{
+    for (int player = SYSTEM; player <= PLAYER_2; player++)
+    {
+        for (int i = 0; i < NUM_ACTION_NAMES; i++)
+        {
+            LogicalAction action = gActionNameMap[i].action;
+            const JVSActionMapping *map = &gJvsMap[player][action];
+            if (map->call_type == JVS_CALL_NONE || action == LA_ExitGame)
+                continue;
+            GameInputKind kind = map->call_type == JVS_CALL_ANALOGUE ? GAME_INPUT_ANALOGUE
+                                 : map->call_type == JVS_CALL_COIN   ? GAME_INPUT_COIN
+                                                                     : GAME_INPUT_SWITCH;
+            emit(player, gActionNameMap[i].name, kind, sdlInputAgentGet(player, action), context);
         }
     }
 }

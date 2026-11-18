@@ -6,6 +6,11 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+// A text the interface translates later, marked for xgettext (scripts/i18n/update-translations.sh)
+#ifndef N_
+#define N_(text) text
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -37,6 +42,8 @@ extern const int gameOptionCount;
 
 // [Game.<short name>] of the game being run, or "" for no game
 const char *gameOptionSection(void);
+// A game whose camera the loader emulates (Dead Heat, Maximum Heat 3D): [Game.<short name>] CAMERA, CAMERA_PICTURE
+bool gameHasCamera(void);
 int gameOptionValue(const GameOption *option);
 void gameOptionSetValue(const GameOption *option, int value);
 // The value as the settings file writes it; and read from it (false when the text is not one)

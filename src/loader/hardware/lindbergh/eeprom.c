@@ -14,6 +14,7 @@
 #define I2C_WRITE 3
 
 extern uint32_t gId;
+extern int gGrp;
 
 union i2c_smbus_data {
     uint8_t byte;
@@ -47,6 +48,11 @@ int initEeprom()
     fclose(eeprom);
 
     eeprom = writeDirFopen(eepromPath, "rb+");
+    if (eeprom == NULL)
+    {
+        printf("Error: Cannot open %s\n", eepromPath);
+        return 1;
+    }
 
     if (eepromSettingsInit(eeprom) != 0)
     {
@@ -103,6 +109,8 @@ int initEeprom()
                 }
             }
     }
+    if (gGrp == GROUP_VF5)
+        getConfig()->vf5CabinetMode = getVF5CabinetMode(eeprom);
 
     fseek(eeprom, 0, SEEK_SET);
 

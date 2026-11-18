@@ -29,6 +29,7 @@
 #include "../hardware/lindbergh/jvs.h"
 #include "../hardware/lindbergh/forceFeedback.h"
 #ifdef _WIN32
+#include <windows.h>
 #include "../gui/gui.h"
 #endif
 #include "../resources/LiberationMono-Regular.h"
@@ -69,6 +70,25 @@ void GLAPIENTRY openglDebugCallback(GLenum source, GLenum type, GLuint id, GLenu
 {
     if (id == 1099)
         return;
+    // A driver's warning can come at every draw call (NVIDIA's 131222 thousands of times a second, halving the frame
+    // rate when each is written to the log): the first few of each id only, errors always
+    enum { SHOWN_PER_ID = 5, MAX_IDS = 256 };
+    static struct { GLuint id; int count; } shown[MAX_IDS];
+    static int ids = 0;
+    if (severity != GL_DEBUG_SEVERITY_HIGH)
+    {
+        int i = 0;
+        while (i < ids && shown[i].id != id)
+            i++;
+        if (i == MAX_IDS)
+            return;
+        if (i == ids)
+            shown[ids++].id = id;
+        if (shown[i].count >= SHOWN_PER_ID)
+            return;
+        if (++shown[i].count == SHOWN_PER_ID)
+            printf("OpenGL Debug Message: the next ones of ID %u are not shown\n", id);
+    }
     printf("OpenGL Debug Message:\n");
     printf("Source: 0x%x\n", source);
     printf("Type: 0x%x\n", type);
@@ -111,16 +131,65 @@ int initSDL()
     return 0;
 }
 
+#ifdef _WIN32
+// Windows gives the foreground only to the program the user last used, the front end or the picker: the game, started
+// by the process that runs the game and its test menu in turn, would open without the keyboard, and Escape (ExitGame)
+// would not reach it. The window takes it, attached to the foreground window's input, as the picker does when the game
+// ends
+static HWND windowHandle(SDL_Window *window)
+{
+    return (HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
+}
+
+static bool hasForeground(SDL_Window *window)
+{
+    HWND hwnd = windowHandle(window);
+    return hwnd && GetForegroundWindow() == hwnd;
+}
+
+static void takeForeground(SDL_Window *window)
+{
+    HWND hwnd = windowHandle(window);
+    if (!hwnd)
+        return;
+    DWORD foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), NULL);
+    DWORD thisThread = GetCurrentThreadId();
+    AttachThreadInput(foregroundThread, thisThread, TRUE);
+    BringWindowToTop(hwnd);
+    SetForegroundWindow(hwnd);
+    SetFocus(hwnd);
+    AttachThreadInput(foregroundThread, thisThread, FALSE);
+}
+#endif
+
+SDL_DisplayID getTargetDisplayID()
+{
+    int numDisplays = 0;
+    SDL_DisplayID *sdlDisplayId = SDL_GetDisplays(&numDisplays);
+    if (!sdlDisplayId || numDisplays < 1)
+    {
+        SDL_free(sdlDisplayId);
+        return SDL_GetPrimaryDisplay();
+    }
+
+    int index = getConfig()->displayIndex;
+    if (index < 0 || index >= numDisplays)
+    {
+        log_warn("DISPLAY_INDEX %d is out of range (%d display(s) detected), will use the first one.\n", index, numDisplays);
+        index = 0;
+    }
+
+    SDL_DisplayID displayId = sdlDisplayId[index];
+    SDL_free(sdlDisplayId);
+    return displayId;
+}
+
 void startSDL()
 {
     creatingWindow = true;
-    int numDisplays;
-    SDL_DisplayID *sdlDisplayId = SDL_GetDisplays(&numDisplays);
-    if (numDisplays > 1)
-        log_warn("More than 1 display detected, will use the first one.\n");
+    SDL_DisplayID targetDisplay = getTargetDisplayID();
 
-    const SDL_DisplayMode *displayMode = SDL_GetCurrentDisplayMode(sdlDisplayId[0]);
-    SDL_free(sdlDisplayId);
+    const SDL_DisplayMode *displayMode = SDL_GetCurrentDisplayMode(targetDisplay);
     if (displayMode == NULL)
     {
         log_error("SDL_GetCurrentDisplayMode Error: %s\n", SDL_GetError());
@@ -162,7 +231,6 @@ void startSDL()
 
     if (g_SdlWindow)
     {
-#ifdef __linux__
         SDL_IOStream *io = SDL_IOFromConstMem(icon256x256, sizeof(icon256x256));
         if (io)
         {
@@ -173,7 +241,6 @@ void startSDL()
                 SDL_DestroySurface(iconSurface);
             }
         }
-#endif
     }
 
     // Hacky way to make AxA games render the characters properly
@@ -189,6 +256,9 @@ void startSDL()
 
     if (gId == GHOST_SQUAD_EVOLUTION_SBNJ || gId == MJ4_EVO_SBTA || gId == MJ4_SBPN_REVG)
         SDL_SetWindowSize(g_SdlWindow, gWidth, gHeight + 1);
+
+    // Place the window on the selected display, fullscreen is then applied on that display
+    SDL_SetWindowPosition(g_SdlWindow, SDL_WINDOWPOS_CENTERED_DISPLAY(targetDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(targetDisplay));
 
 #ifdef __linux__
     x11Display = (Display *)SDL_GetPointerProperty(SDL_GetWindowProperties(g_SdlWindow), SDL_PROP_WINDOW_X11_DISPLAY_POINTER, NULL);
@@ -208,6 +278,11 @@ void startSDL()
         exit(EXIT_FAILURE);
     }
 
+    // With the FPS limiter on it is the only frame clock; driver vsync on top of it would drift
+    // against it and drop frames.
+    if (getConfig()->fpsLimiter)
+        SDL_GL_SetSwapInterval(0);
+
     if (getConfig()->showDebugMessages)
     {
         // Enable OpenGL debug output
@@ -215,12 +290,6 @@ void startSDL()
         glad_glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
         glad_glDebugMessageCallback(openglDebugCallback, NULL);
     }
-
-    // If games are any of the LGJ or Primeval Hunt, we prevent the window to resize.
-    if ((gGrp == GROUP_LGJ || gId == PRIMEVAL_HUNT_SBPP) && !getConfig()->fullscreen)
-        SDL_SetWindowMaximumSize(g_SdlWindow, gWidth, gHeight);
-    else if (gGrp != GROUP_LGJ)
-        SDL_SetWindowMaximumSize(g_SdlWindow, displayMode->w, displayMode->h);
 
 #ifdef _WIN32
     // A window smaller than the render resolution is drawn offscreen and scaled down (blitStretching.c): it can be
@@ -232,7 +301,7 @@ void startSDL()
 
     // Hacky way to make AxA games render the characters properly
     if (gId == QUIZ_AXA_SBMS || gId == QUIZ_AXA_SBUR_LIVE)
-        SDL_SetWindowPosition(g_SdlWindow, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+        SDL_SetWindowPosition(g_SdlWindow, SDL_WINDOWPOS_CENTERED_DISPLAY(targetDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(targetDisplay));
 
     if (!getConfig()->fullscreen && !gameIsOutrunChihiroMode)
     {
@@ -254,24 +323,44 @@ void startSDL()
     guiOverlayInit(g_SdlWindow);
 #endif
 
-    if (gId != PRIMEVAL_HUNT_SBPP && gGrp != GROUP_LGJ)
-        SDL_SetWindowResizable(g_SdlWindow, true);
+    SDL_SetWindowResizable(g_SdlWindow, true);
 
     if (!agentHidden()) // --agent: the game draws offscreen, its window never shown
         SDL_ShowWindow(g_SdlWindow);
 
     Uint64 startTime = SDL_GetTicks();
     int running = 1;
+#ifdef _WIN32
+    // Taken again during this second if another window gets it back (the console the game was started from)
+    int foregroundTries = 0;
+#endif
 
-    // We clear the window background
     while (running)
     {
         if (SDL_GetTicks() - startTime >= 1000)
             running = 0;
+#ifdef _WIN32
+        if (!agentHidden() && !hasForeground(g_SdlWindow))
+        {
+            foregroundTries++;
+            takeForeground(g_SdlWindow);
+        }
+#endif
         glad_glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glad_glClear(GL_COLOR_BUFFER_BIT);
         SDL_GL_SwapWindow(g_SdlWindow);
+        SDL_PumpEvents();
     }
+#ifdef _WIN32
+    if (!agentHidden() && foregroundTries)
+    {
+        if (hasForeground(g_SdlWindow))
+            log_info("Game window: in the foreground, taken %d time(s)", foregroundTries);
+        else
+            log_warn("Game window: Windows refused it the foreground (%d tries); click it to give it the keyboard",
+                     foregroundTries);
+    }
+#endif
 
     creatingWindow = false;
 
@@ -291,6 +380,70 @@ void startSDL()
         setCursor(touchCursor);
     else if (getConfig()->hideCursor)
         SDL_HideCursor();
+}
+
+/*
+ * Fix for Let's Go Jungle window resize
+ */
+void refreshResizedDrawable()
+{
+    if (gGrp != GROUP_LGJ)
+        return;
+
+    static int lastWidth = 0;
+    static int lastHeight = 0;
+    static int pendingClears = 0;
+
+    if (g_SdlWindow == NULL)
+        return;
+
+    int width = 0, height = 0;
+    SDL_GetWindowSizeInPixels(g_SdlWindow, &width, &height);
+    if (width <= 0 || height <= 0)
+        return;
+
+    if (width != lastWidth || height != lastHeight)
+    {
+        lastWidth = width;
+        lastHeight = height;
+        /* The buffers are reallocated lazily, so clear across the swap too. */
+        pendingClears = 2;
+    }
+
+    if (pendingClears == 0)
+        return;
+
+    pendingClears--;
+
+    GLint drawFbo = 0;
+    GLboolean depthMask = GL_TRUE;
+    GLint stencilMask = 0;
+    GLfloat clearDepth = 1.0f;
+    GLint clearStencil = 0;
+    GLboolean scissor = glad_glIsEnabled(GL_SCISSOR_TEST);
+
+    glad_glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    glad_glGetBooleanv(GL_DEPTH_WRITEMASK, &depthMask);
+    glad_glGetIntegerv(GL_STENCIL_WRITEMASK, &stencilMask);
+    glad_glGetFloatv(GL_DEPTH_CLEAR_VALUE, &clearDepth);
+    glad_glGetIntegerv(GL_STENCIL_CLEAR_VALUE, &clearStencil);
+
+    glad_glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    if (scissor)
+        glad_glDisable(GL_SCISSOR_TEST);
+    glad_glDepthMask(GL_TRUE);
+    glad_glStencilMask(0xFFFFFFFFu);
+    glad_glClearDepth(1.0);
+    glad_glClearStencil(0);
+    glad_glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+
+    glad_glClearStencil(clearStencil);
+    glad_glClearDepth((GLdouble)clearDepth);
+    glad_glStencilMask((GLuint)stencilMask);
+    glad_glDepthMask(depthMask);
+    if (scissor)
+        glad_glEnable(GL_SCISSOR_TEST);
+    glad_glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFbo);
 }
 
 SDL_Window *getSDLWindow()
@@ -406,46 +559,43 @@ void pollEvents()
         {
             case SDL_EVENT_KEY_DOWN:
             {
-                if (gGrp != GROUP_LGJ && gId != PRIMEVAL_HUNT_SBPP)
+                SDL_Keymod mod = SDL_GetModState();
+                if ((event.key.key == SDLK_RETURN && (mod & SDL_KMOD_ALT)) || event.key.key == SDLK_F11)
                 {
-                    SDL_Keymod mod = SDL_GetModState();
-                    if ((event.key.key == SDLK_RETURN && (mod & SDL_KMOD_ALT)) || event.key.key == SDLK_F11)
+                    if (isFullScreen)
                     {
-                        if (isFullScreen)
+                        if (!SDL_SetWindowFullscreen(g_SdlWindow, 0))
                         {
-                            if (!SDL_SetWindowFullscreen(g_SdlWindow, 0))
-                            {
-                                log_error("Error setting windowed mode: %s\n", SDL_GetError());
-                            }
-                            else
-                            {
-                                int windowW, windowH;
-                                blitWindowedSize(gWidth, gHeight, &windowW, &windowH);
-                                if (windowW != gWidth || windowH != gHeight)
-                                    SDL_SetWindowSize(g_SdlWindow, windowW, windowH);
-                                else if ((long long)gWidth * 3 == (long long)gHeight * 4)
-                                    SDL_SetWindowSize(g_SdlWindow, gWidth + 1, gHeight);
-                                else
-                                    SDL_SetWindowSize(g_SdlWindow, gWidth, gHeight + 1);
-                                isFullScreen = false;
-                                if (getConfig()->fullscreen)
-                                    SDL_SetWindowBordered(g_SdlWindow, true);
-                            }
+                            log_error("Error setting windowed mode: %s\n", SDL_GetError());
                         }
                         else
                         {
-                            sdlFullscreenMode();
-                            if (!SDL_SetWindowFullscreen(g_SdlWindow, true))
-                            {
-                                log_error("Error setting fullscreen mode: %s\n", SDL_GetError());
-                            }
+                            int windowW, windowH;
+                            blitWindowedSize(gWidth, gHeight, &windowW, &windowH);
+                            if (windowW != gWidth || windowH != gHeight)
+                                SDL_SetWindowSize(g_SdlWindow, windowW, windowH);
+                            else if ((long long)gWidth * 3 == (long long)gHeight * 4)
+                                SDL_SetWindowSize(g_SdlWindow, gWidth + 1, gHeight);
                             else
-                            {
-                                isFullScreen = true;
-                            }
+                                SDL_SetWindowSize(g_SdlWindow, gWidth, gHeight + 1);
+                            isFullScreen = false;
+                            if (getConfig()->fullscreen)
+                                SDL_SetWindowBordered(g_SdlWindow, true);
                         }
-                        break;
                     }
+                    else
+                    {
+                        sdlFullscreenMode();
+                        if (!SDL_SetWindowFullscreen(g_SdlWindow, true))
+                        {
+                            log_error("Error setting fullscreen mode: %s\n", SDL_GetError());
+                        }
+                        else
+                        {
+                            isFullScreen = true;
+                        }
+                    }
+                    break;
                 }
                 if (event.key.key == SDLK_F12)
                 {

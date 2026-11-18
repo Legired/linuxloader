@@ -19,9 +19,15 @@ bool processEvent(const SDL_Event *event);
 void newFrame();
 void renderFrame(int width, int height);
 
-// The text in the interface's language: English by default, French when LANGUAGE is fr (or auto on a French
-// Windows).
+// The text in the interface's language: the English text itself, or its translation in lang/<language>.po (LANGUAGE
+// = auto: the system's language). The pointer stays valid until the program ends.
 const char *tr(const char *text);
+// The language tr() translates into, without the interface (the loader's notices over a game): LANGUAGE's
+void useLanguage(const char *language);
+// A text tr() translates later, marked for xgettext (scripts/i18n/update-translations.sh)
+#ifndef N_
+#define N_(text) text
+#endif
 
 // The settings window. inGame: settings that need a restart are marked so, display settings apply live. configFile
 // becomes the game's own file once "Save for this game" wrote it.
@@ -37,18 +43,31 @@ struct IniValue
     std::string value;
 };
 bool iniUpdate(const std::string &path, const std::vector<IniValue> &values);
+// The same in the settings file (linuxloader.ini, a game's own): one not there yet starts as a new linuxloader.ini, the
+// comments of each setting with it
+bool settingsUpdate(const std::string &configFile, const std::vector<IniValue> &values);
 
 // The "Game options" page: the options of the game being run (config/gameOptions.c), in its [Game.<short name>]
-// section of configFile; and their values for saveSettings
-void drawGameOptionsTab(const std::string &configFile);
+// section of configFile; and their values for saveSettings. picker: the picker's window, the game not running, its
+// values read at its next start
+void drawGameOptionsTab(const std::string &configFile, bool picker = false);
 void gameOptionsIniValues(std::vector<IniValue> &values);
 // A game's boards, translated, for its description: the controls' I/O board, the motor board (the same wording as
 // windowsloader's)
 std::vector<std::string> boardDescription(const GameData *data);
+// The "Outputs and network" page's list of what the game being run can send on the network outputs, with the values
+// the game gave last
+void drawOutputsList();
+// [Outputs] OUTPUTS_NETWORK while the game runs: the server started or stopped at once, the choice written at once to
+// configFile, *saved telling where. The settings' box and the agent's "menu outputs" (guiOutputsSwitch). False when
+// the server did not start
+bool switchOutputs(bool on, const std::string &configFile, std::string *saved);
+// The network outputs' state, in a sentence
+std::string outputsState();
 
 // The controls page: the bindings of controls.ini, captured from the devices.
 void setControlsFile(const std::string &path);
-void drawControlsTab(bool inGame);
+void drawControlsTab(bool inGame, const std::string &configFile);
 // While a binding is being captured, the input that sets it: true when the event is taken.
 bool controlsCaptureEvent(const SDL_Event *event);
 // Writes the changed bindings; in game they apply at once. False when nothing could be written.

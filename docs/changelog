@@ -1,6 +1,64 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [3.0.15]
+### Added
+    - Added mmap64 to the windows port for VF5 Terminal.
+    - Added map of semget/semop/semtimedop/semctl to the windows port for segaboot.
+    - Rambo custom crosshairs now show in parts of the game like the bow scene.
+### Fixed
+    - Light gun border missing its right side in certain cases.
+    - HOD4 Special (DVP-0010 and DVP-0010B) title movies in attract mode stuttering and playing at double speed. (Needs Testing)
+    - Outrun 2 Chihiro mode fixed.
+    - Fixed a bug in the CPU clock setting for HOD4 games when the CPU speed was higher than 4.29Ghz
+    - Fixed a bug in Rambo with AMD GPUs in windows and AMD and Intel GPUs in linux that flickers in gray.
+    - Fixed an issue with the blitting in ABC that threw OpenGL errors with older nvidia GPUs.
+    - Fixed the path passed to open the eepron in the config file was not used.
+    - Fixed Always Off Crosshairs in GSEvo.
+    - Fixed a shader patch bug in VF5 that made the RUINS stage render without textures with AMD/Intel GPUs in linux.
+
+## [3.0.14]
+### Added
+    - DISPLAY_INDEX option to choose which monitor the game opens on (thanks @Tartifless).
+    - SCALING_FILTER option (LINEAR/NEAREST) to choose how the game is stretched to the window or screen.
+    - Rambo reload fixed when using emulated JVS.
+    - Option in config to choose from Linear or Nearest (Nearest is default).
+    
+### Changed
+    - JVS passthrough rewritten, now works on both Linux and Windows (thanks @bobbydilley).
+### Fixed
+    - GSEvo and Outrun 2 shader fixes for Intel/Mesa.
+    - After Burner Climax oversized viewport on Windows.
+    - Fixed Smoke and Dust in Outrun 2.
+    - Fixed VF5 R creating a folder in the root named Home in windows.
+    - Games stored on NFS shares with 64-bit inodes (e.g. Unraid) failed to launch (#47).
+    - Numpad keys (KEY_KP_x) and gamepad triggers can now be bound to buttons, unknown control names are logged (#55).
+
+## [3.0.13]
+### Added
+    - Virtua Fighter 5 support for Windows. All versions.
+    - VF5 FS Rev B Terminal support.
+    - VF5 support for server, tv and terminal modes with network support for linux.
+    - HOD4 and HOD4 SP CPU speed auto detect.
+    - Stack alignment to prevent crashes on newer distributions (Arch, CachyOS, Fedora, recent Ubuntu). 
+    - Let's Go Jungle games window resizing now works.
+    - Primeval Hunt keeps the gun calibration even if the window is resized.
+    - HOD4 now works with newer linux distros.
+### Changed
+    - GSEvo now renders internally at the configured resolution instead of being upscaled from 640x480.
+    - GSEvo new shaders will fix lightning with AMD/Intel GPUs.
+    - GSEvo can also be played at widescreen, 2d elements will look streched.
+    - Windows pbuffers now use FBO instead of a hidden window.
+    - Virtua Tennis 3 players shadow fix in Linux with Mesa under AMD GPU.
+    - Complete libsegaapi emulation with effects and a few bugs fixed and some missing implementations (needs more testing).
+### Fixed
+    - GSEvo boots fine with Intel GPUs in Windows.
+    - Harley-Davidson opponent marker now tracks the rival correctly at any resolution.
+    - SEGA Race TV lighting effect and blur fixed at any res.
+    - Primeval Hunt glitches fixed without using zink (still needs testing).
+    - ID games shader fixed. Now comic part before race will render characters with AMD in Windows.
+    - Bug in glxBridge that prevented the pbuffer from work in linux.
+    - Fixed a cast to make the building work in newer Mingw toolchains (MSYS2).
 
 ## [3.0.12]
 ### Fixed

@@ -1,4 +1,6 @@
 #if defined(_WIN32) || defined(__MINGW32__)
+#include <cstdarg>
+#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <sys/stat.h>
@@ -27,10 +29,12 @@
 #include "elfLoader/mathBridge.hpp"
 #include "elfLoader/sysBridge.hpp"
 #include "elfLoader/rawThrillsBridge.hpp"
+#include "elfLoader/libcMoreBridge.hpp"
 #include "elfLoader/symbolResolver.hpp"
 #include "elfLoader/pthread/pthreadEmu.hpp"
 #include "loader/config/config.h"
 #include "log/log.h"
+#include "log/logFile.h"
 #include "graphics/gpuVendor.h"
 #include "init.h"
 #include "patching/patch.h"
@@ -65,11 +69,144 @@ static char **s_argv = NULL;
 static char s_startDir[MAX_PATH_LENGTH] = "";
 static time_t s_startTime = 0;
 static const char *s_writeDir = NULL; // --write-dir
+static const char *s_seedDir = NULL;  // --seed-dir
 static bool s_segabootChild = false;  // --segaboot-child: started by segabootSupervise, which reads the exit code
 
 // The exit codes a program started by segabootSupervise ends with to ask for the next one
 static const int SEGABOOT_EXIT_TEST = 0x5E6A0001; // the game left on Test: the test menu next
 static const int SEGABOOT_EXIT_GAME = 0x5E6A0002; // the test menu ended: the game again
+
+// What an exception, or the exit code of a process ended by one, means; NULL for any other value
+static const char *exceptionName(DWORD code)
+{
+    switch (code)
+    {
+        case EXCEPTION_ACCESS_VIOLATION:
+            return "access violation";
+        case EXCEPTION_IN_PAGE_ERROR:
+            return "memory page not readable (disk or network)";
+        case EXCEPTION_ILLEGAL_INSTRUCTION:
+            return "illegal instruction";
+        case EXCEPTION_PRIV_INSTRUCTION:
+            return "privileged instruction";
+        case EXCEPTION_INT_DIVIDE_BY_ZERO:
+            return "integer division by zero";
+        case EXCEPTION_INT_OVERFLOW:
+            return "integer overflow";
+        case EXCEPTION_DATATYPE_MISALIGNMENT:
+            return "misaligned data";
+        case EXCEPTION_STACK_OVERFLOW:
+            return "stack overflow";
+        case EXCEPTION_BREAKPOINT:
+            return "breakpoint";
+        case 0xC0000135:
+            return "a DLL was not found";
+        case 0xC0000142:
+            return "a DLL failed to initialise";
+        case 0xC0000374:
+            return "heap corruption";
+        case 0xC0000409:
+            return "fast fail (stack buffer overrun)";
+        case 0xC000013A:
+            return "stopped by Ctrl+C or the console closed";
+        default:
+            return NULL;
+    }
+}
+
+// One line of a crash's report, straight to the standard error's handle: the crashing thread may hold the C runtime's
+// locks (stdout, the heap), so neither printf nor malloc
+static void crashLine(const char *format, ...)
+{
+    char line[256];
+    va_list args;
+    va_start(args, format);
+    int length = vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    if (length < 0)
+        return;
+    if (length >= (int)sizeof(line))
+        length = (int)sizeof(line) - 1;
+    DWORD written;
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), line, (DWORD)length, &written, NULL);
+}
+
+// A Windows module and the offset in it, else the game: its ELF and libraries are not modules of Windows
+static void describeAddress(const void *address, char *text, size_t size)
+{
+    HMODULE module = NULL;
+    char path[MAX_PATH];
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           (LPCSTR)address, &module) &&
+        GetModuleFileNameA(module, path, sizeof(path)))
+    {
+        const char *name = strrchr(path, '\\');
+        snprintf(text, size, "%s + 0x%lX", name ? name + 1 : path, (unsigned long)((const char *)address - (const char *)module));
+    }
+    else
+    {
+        snprintf(text, size, "the game's code or libraries");
+    }
+}
+
+// An exception nothing handled, reported before the process ends: what, where, the registers, the code addresses on
+// the stack. The process then ends with the exception's code, which segabootSupervise logs
+static LONG WINAPI reportCrash(PEXCEPTION_POINTERS info)
+{
+    static volatile LONG reported = 0;
+    if (InterlockedExchange(&reported, 1)) // another thread at the same time: the first one's report is finished
+    {
+        Sleep(1000);
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    const EXCEPTION_RECORD *record = info->ExceptionRecord;
+    const CONTEXT *context = info->ContextRecord;
+    const DWORD code = record->ExceptionCode;
+    const char *name = exceptionName(code);
+    if (code == EXCEPTION_STACK_OVERFLOW) // little stack left: this line only
+    {
+        crashLine("CRASH: stack overflow at 0x%08lX, thread %lu\r\n", (unsigned long)record->ExceptionAddress, GetCurrentThreadId());
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    char detail[48] = "";
+    if ((code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_IN_PAGE_ERROR) && record->NumberParameters >= 2)
+    {
+        const ULONG_PTR kind = record->ExceptionInformation[0];
+        snprintf(detail, sizeof(detail), ", %s address 0x%08lX", kind == 0 ? "reading" : kind == 1 ? "writing" : "executing",
+                 (unsigned long)record->ExceptionInformation[1]);
+    }
+    crashLine("CRASH: %s (0x%08lX)%s\r\n", name ? name : "exception", code, detail);
+    char where[128];
+    describeAddress(record->ExceptionAddress, where, sizeof(where));
+    crashLine("CRASH: at 0x%08lX (%s), thread %lu\r\n", (unsigned long)record->ExceptionAddress, where, GetCurrentThreadId());
+    crashLine("CRASH: eax=%08lX ebx=%08lX ecx=%08lX edx=%08lX esi=%08lX edi=%08lX ebp=%08lX esp=%08lX\r\n", context->Eax,
+              context->Ebx, context->Ecx, context->Edx, context->Esi, context->Edi, context->Ebp, context->Esp);
+
+    // What the stack holds that points to code, the most recent first: the calls in progress, and some left by older ones
+    char line[200];
+    int length = snprintf(line, sizeof(line), "CRASH: code addresses on the stack:");
+    MEMORY_BASIC_INFORMATION region;
+    const DWORD *stack = (const DWORD *)context->Esp;
+    if (VirtualQuery(stack, &region, sizeof(region)) && region.State == MEM_COMMIT && !(region.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+    {
+        const DWORD *end = (const DWORD *)((const char *)region.BaseAddress + region.RegionSize);
+        if (end > stack + 2048)
+            end = stack + 2048;
+        const DWORD executable = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+        for (int found = 0; stack < end && found < 12; stack++)
+        {
+            MEMORY_BASIC_INFORMATION target;
+            if (*stack < 0x10000 || !VirtualQuery((const void *)*stack, &target, sizeof(target)) || target.State != MEM_COMMIT ||
+                !(target.Protect & executable))
+                continue;
+            length += snprintf(line + length, sizeof(line) - length, " %08lX", *stack);
+            found++;
+        }
+    }
+    crashLine("%s\r\n", line);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
 
 static bool isTestModeArg(const char *arg)
 {
@@ -153,6 +290,8 @@ static int segabootSupervise(int argc, char **argv)
         PROCESS_INFORMATION process = {};
         std::vector<char> commandLine(command.begin(), command.end());
         commandLine.push_back('\0');
+        // Started by the front end in the foreground, this process may give the foreground: to the game's window
+        AllowSetForegroundWindow(ASFW_ANY);
         if (!CreateProcessA(exe, commandLine.data(), NULL, NULL, TRUE, CREATE_SUSPENDED, NULL, s_startDir, &startup,
                             &process))
         {
@@ -173,7 +312,16 @@ static int segabootSupervise(int argc, char **argv)
         else if ((int)code == SEGABOOT_EXIT_GAME)
             log_info("Leaving the test menu: the game again");
         else
+        {
+            // At every log level: a run that stops early leaves no other trace of how it ended
+            if (const char *name = exceptionName(code))
+                log_error("The game's program crashed: %s (exit code 0x%08lX)", name, code);
+            else if (code >= 0xC0000000)
+                log_error("The game's program ended with the Windows error 0x%08lX", code);
+            else
+                log_warn("The game's program ended (exit code %ld)", (long)code);
             return (int)code;
+        }
         testMode = (int)code == SEGABOOT_EXIT_TEST;
     }
 }
@@ -200,10 +348,13 @@ LONG CALLBACK myVectoredHandler(PEXCEPTION_POINTERS ExceptionInfo)
     DWORD exceptionCode = ExceptionInfo->ExceptionRecord->ExceptionCode;
     PCONTEXT ctx = ExceptionInfo->ContextRecord;
 
-    if (exceptionCode == EXCEPTION_ACCESS_VIOLATION || exceptionCode == EXCEPTION_PRIV_INSTRUCTION) {
-        uint8_t* pint = (uint8_t*)ctx->Eip;
-        if (pint && !IsBadReadPtr(pint, 2) && pint[0] == 0xCD && pint[1] == 0x80) {        
-            if (ctx->Eax == 0xE0) { 
+    if (exceptionCode == EXCEPTION_ACCESS_VIOLATION || exceptionCode == EXCEPTION_PRIV_INSTRUCTION)
+    {
+        uint8_t *pint = (uint8_t *)ctx->Eip;
+        if (pint && !IsBadReadPtr(pint, 2) && pint[0] == 0xCD && pint[1] == 0x80)
+        {
+            if (ctx->Eax == 0xE0)
+            {
                 ctx->Eax = (DWORD)PthreadEmu::pthreadSelf();
                 ctx->Eip += 2;
                 return EXCEPTION_CONTINUE_EXECUTION;
@@ -211,8 +362,26 @@ LONG CALLBACK myVectoredHandler(PEXCEPTION_POINTERS ExceptionInfo)
         }
     }
 
+    // LL_FAULTS=1: every access violation as it happens, handled later or not (a crash whose report never comes:
+    // its stack, its handler gone)
+    static const bool faults = getenv("LL_FAULTS") != NULL;
+    if (faults && exceptionCode == EXCEPTION_ACCESS_VIOLATION)
+    {
+        char where[128];
+        describeAddress(ExceptionInfo->ExceptionRecord->ExceptionAddress, where, sizeof(where));
+        crashLine("FAULT: at 0x%08lX (%s), %s 0x%08lX, thread %lu, esp=%08lX ebp=%08lX eax=%08lX ecx=%08lX edx=%08lX\r\n",
+                  (unsigned long)ctx->Eip, where, ExceptionInfo->ExceptionRecord->ExceptionInformation[0] ? "writing" : "reading",
+                  (unsigned long)ExceptionInfo->ExceptionRecord->ExceptionInformation[1], GetCurrentThreadId(), ctx->Esp,
+                  ctx->Ebp, ctx->Eax, ctx->Ecx, ctx->Edx);
+        const uint32_t *stack = (const uint32_t *)ctx->Esp;
+        if (!IsBadReadPtr(stack, 64 * 4))
+            for (int i = 0; i < 64; i += 8)
+                crashLine("FAULT: stack+%02X %08X %08X %08X %08X %08X %08X %08X %08X\r\n", i * 4, stack[i], stack[i + 1],
+                          stack[i + 2], stack[i + 3], stack[i + 4], stack[i + 5], stack[i + 6], stack[i + 7]);
+    }
+
     return EXCEPTION_CONTINUE_SEARCH;
-}   
+}
 
 void initBridges()
 {
@@ -230,6 +399,7 @@ void initBridges()
     MathBridge::initBridges();
     SysBridge::initBridges();
     RawThrillsBridge::initBridges();
+    LibcMoreBridge::initBridges(); // last: some are the others' under glibc's internal names
 }
 
 #ifdef _MSC_VER
@@ -245,6 +415,7 @@ int main(int argc, char *argv[], char *envp[])
     // No system box on a public cabinet: a library Windows cannot load, a missing drive or a crash ends with a log
     // line and an exit code, not a window that outlives the loader in front of everything and waits for a click
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX | SEM_NOGPFAULTERRORBOX);
+    SetUnhandledExceptionFilter(reportCrash);
 #ifdef _MSC_VER
     _set_invalid_parameter_handler(ignoreInvalidParameter);
 #endif
@@ -260,7 +431,8 @@ int main(int argc, char *argv[], char *envp[])
     }
 
     // --agent / --agent-show: the game driven over stdin/stdout (agent/agent.c); --write-dir PATH: the folder
-    // everything is written to (redirections/writeDir.c). Not arguments of the game.
+    // everything is written to, --seed-dir PATH: the templates of its first files (redirections/writeDir.c). Not
+    // arguments of the game.
     static std::vector<char *> args;
     int agentMode = 0;
     const int rawArgc = argc; // as given, for the programs segabootSupervise starts
@@ -277,6 +449,10 @@ int main(int argc, char *argv[], char *envp[])
             s_writeDir = argv[i] + 12;
         else if (strcmp(argv[i], "--write-dir") == 0 && i + 1 < argc)
             s_writeDir = argv[++i];
+        else if (strncmp(argv[i], "--seed-dir=", 11) == 0)
+            s_seedDir = argv[i] + 11;
+        else if (strcmp(argv[i], "--seed-dir") == 0 && i + 1 < argc)
+            s_seedDir = argv[++i];
         else if (strncmp(argv[i], "--set=", 6) == 0)
             configAddOverride(argv[i] + 6);
         else if (strcmp(argv[i], "--set") == 0 && i + 1 < argc)
@@ -286,6 +462,10 @@ int main(int argc, char *argv[], char *envp[])
     }
     if (agentMode)
         agentInit(agentMode == 2);
+    // Output into a pipe (LOG_FILE's, log/logFile.c, or a front end's): each line through it at once, as on a console,
+    // and none lost when the game crashes. Not the agent's, its answers flushed by the agent
+    else if (GetFileType(GetStdHandle(STD_OUTPUT_HANDLE)) == FILE_TYPE_PIPE)
+        setvbuf(stdout, NULL, _IONBF, 0);
     argc = (int)args.size();
     args.push_back(NULL);
     argv = args.data();
@@ -308,9 +488,18 @@ int main(int argc, char *argv[], char *envp[])
     s_startTime = time(NULL);
     snprintf(s_startDir, sizeof(s_startDir), "%s", originalDir);
 
-    // The game, its test menu and the game again, each in a process of its own (segabootSupervise)
+    // The game, its test menu and the game again, each in a process of its own (segabootSupervise); their lines also
+    // in linuxloader.log, the previous run's kept as linuxloader.old.log (LOG_FILE, log/logFile.c)
     if (!agentMode && !s_segabootChild)
-        return segabootSupervise(rawArgc, rawArgv);
+    {
+        char writeRoot[MAX_PATH_LENGTH];
+        writeDirRootFor(s_writeDir, configPath, writeRoot, sizeof(writeRoot));
+        bool logging = logFileWanted(configPath, writeRoot) && logFileStart(writeRoot);
+        int code = segabootSupervise(rawArgc, rawArgv);
+        if (logging)
+            logFileStop();
+        return code;
+    }
 
     char elfPath[MAX_PATH_LENGTH];
     char elfArgs[MAX_PATH_LENGTH] = "";
@@ -342,7 +531,7 @@ int main(int argc, char *argv[], char *envp[])
     initBridges();
 
     // The settings, and what the game writes, in the write folder when there is one
-    writeDirSettings(s_writeDir, &configPath, &controlsPath);
+    writeDirSettings(s_writeDir, s_seedDir, &configPath, &controlsPath);
 
     log_info("Loading ELF file: %s\n", elfPath);
     ElfLoader loader;
@@ -359,10 +548,16 @@ int main(int argc, char *argv[], char *envp[])
 
     initConfig(configPath);
     writeDirEnterGame(getConfig()->gameShortTitle); // from now on the current folder
+    // The files still written when the write folder is refused: [Paths] TEMP_WRITES, and the boards' memories the
+    // loader keeps (the game modules add theirs, patching/patch.c)
+    writeDirTempWrites(getConfig()->tempWrites);
+    writeDirTempWrites(getConfig()->eepromPath);
+    writeDirTempWrites(getConfig()->sramPath);
 
-    if (!std::filesystem::exists("tmp"))
+    // The game's tmp folder, in the write folder; not made when it is refused (the current folder is then the game's)
+    if (!writeDirRefused() && !std::filesystem::exists("tmp"))
         std::filesystem::create_directory("tmp");
-    if (!std::filesystem::exists("tmp\\segaboot"))
+    if (!writeDirRefused() && !std::filesystem::exists("tmp\\segaboot"))
         std::filesystem::create_directory("tmp\\segaboot");
 
     if (agentHidden()) // --agent: a window never shown, frames as fast as they go
@@ -371,7 +566,9 @@ int main(int argc, char *argv[], char *envp[])
         getConfig()->fpsLimiter = 0;
     }
 
-    if (partialElfCrc == PRIMEVAL_HUNT_SBPP && getConfig()->phUseZink)
+    // LL_ZINK=1: OpenGL through Mesa's Zink on Vulkan (ll-deps\zink), its textures in the GPU's memory rather than also in
+    // the process's address space (Raw Thrills' Cruis'n Blast fills a 32-bit one through NVIDIA's OpenGL)
+    if (getenv("LL_ZINK") != NULL)
     {
         SymbolResolver::GetInstance().AddDllSearchSubPath("zink");
         SetEnvironmentVariableA("GALLIUM_DRIVER", "zink");
@@ -391,6 +588,11 @@ int main(int argc, char *argv[], char *envp[])
 
     log_debug("Initializing main...");
     initMain(configPath, controlsPath);
+
+    // Nirin's cabinet starts it as "a.elf -netuse" (exec/init): without it, main makes no clNetwork and clSeqControl
+    // no clBattle, and the game never links
+    if (getConfig()->crc32 == NIRIN && elfArgs[0] == '\0')
+        strcpy(elfArgs, "-netuse");
 
     int final_argc = 0;
     char *final_argv_arr[10];

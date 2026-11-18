@@ -430,7 +430,9 @@ JVSStatus processPacket(int *packetSize)
         case CMD_WRITE_GPO_BIT:
         {
             ////printf("CMD_WRITE_GPO_BIT\n");
+            // The output (0 the first) and what to do with it: 0 clear, 1 set, 2 invert
             size = 3;
+            netOutputsSetGpoBit(inputPacket.data[index + 1], inputPacket.data[index + 2]);
             outputPacket.data[outputPacket.length++] = REPORT_SUCCESS;
         }
         break;
@@ -682,6 +684,14 @@ int setSwitch(JVSPlayer player, JVSInput switchNumber, int value)
         io.state.inputSwitch[player] &= ~switchNumber;
     }
     return 1;
+}
+
+int getSwitch(JVSPlayer player, JVSInput switchNumber)
+{
+    if (player > io.capabilities.players)
+        return 0;
+
+    return (io.state.inputSwitch[player] & switchNumber) != 0;
 }
 
 // Test pressed in the last seconds: a game leaves when it is, for the boot program to start the test menu (Initial D 4

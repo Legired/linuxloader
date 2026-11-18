@@ -28,6 +28,7 @@
 #include "../redirections/filesystemShared.h"
 #include "../elfLoader/elfCall.h"
 #include "../hardware/gaelco/gaelcoIo.h"
+#include "../hardware/rawthrills/cruisnBlast.h"
 #include "../hardware/lindbergh/forceFeedback.h"
 #include "../hardware/lindbergh/netOutputs.h"
 #include "../agent/agent.h"
@@ -35,10 +36,125 @@
 #include "../graphics/shaderCache.h"
 #include "../graphics/shaderPatches.h"
 #include "../graphics/customCursor.h"
+#include "../graphics/phFboFeedback.h"
 #include "../graphics/glutBridge.h"
 #include "../graphics/admBridge.h"
 #include "flowControl.h"
 #include "patchNetwork.h"
+#include "../log/log.h"
+#include <time.h>
+
+// House of the Dead 4 has the TSC frequency (2,992,610,000 Hz) hard-coded
+// On any other CPU the value is wrong and everything driven by
+// FrameRateMgr - including the cutscene event scripts - runs fast or slow in proportion.
+//
+// We measure the TSC once against a monotonic clock gives us a stable answer that does not move with boost clocks.
+// if CPU_FREQ is 0.0 we measure it, if not, the value set in the ini is used.
+
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
+
+static inline uint64_t readTsc(void)
+{
+#ifdef _MSC_VER
+    return __rdtsc();
+#else
+    uint32_t low, high;
+    __asm__ __volatile__("rdtsc" : "=a"(low), "=d"(high));
+    return ((uint64_t)high << 32) | low;
+#endif
+}
+
+static double monotonicNow(void)
+{
+#if defined(_WIN32)
+    LARGE_INTEGER counter, frequency;
+    QueryPerformanceCounter(&counter);
+    QueryPerformanceFrequency(&frequency);
+    return (double)counter.QuadPart / (double)frequency.QuadPart;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+#endif
+}
+
+static void sleepMilliseconds(int milliseconds)
+{
+#if defined(_WIN32)
+    Sleep(milliseconds);
+#else
+    struct timespec ts = {milliseconds / 1000, (long)(milliseconds % 1000) * 1000000L};
+    nanosleep(&ts, NULL);
+#endif
+}
+
+static uint64_t detectTscFrequency(void)
+{
+    static uint64_t cached = 0;
+
+    if (cached != 0)
+        return cached;
+
+    double start = monotonicNow();
+    uint64_t startTicks = readTsc();
+
+    sleepMilliseconds(50);
+
+    uint64_t endTicks = readTsc();
+    double elapsed = monotonicNow() - start;
+
+    if (elapsed <= 0.0)
+        return 0;
+
+    cached = (uint64_t)((double)(endTicks - startTicks) / elapsed);
+    return cached;
+}
+
+// Returns the value to patch into the game, or 0 to leave the stock constant alone.
+static uint64_t getPatchCpuFrequency(void)
+{
+    float configured = getConfig()->cpuFreqGhz;
+
+    if (configured != 0.0f)
+    {
+        uint64_t hz = (uint64_t)(configured * 998000000.0);
+        printf("CPU frequency: using configured CPU_FREQ_GHZ = %.3f (%llu Hz)\n", configured, (unsigned long long)hz);
+        fflush(stdout);
+        return hz;
+    }
+
+    uint64_t detected = detectTscFrequency();
+
+    if (detected == 0)
+    {
+        printf("CPU frequency: detection failed, leaving the game's stock 2.99261 GHz constant\n");
+        fflush(stdout);
+        return 0;
+    }
+
+    log_info("CPU frequency: detected TSC %llu Hz (%.4f GHz), game stock is 2992610000 Hz - patching\n",
+             (unsigned long long)detected, detected / 1e9);
+    fflush(stdout);
+
+    return detected;
+}
+
+// IzTimerInitialize keeps the frequency as a 64-bit value, but only the low dword is an immediate (+0x2f), the high
+// dword is stored from a zeroed ECX. TSCs above 4.295 GHz (e.g. Ryzen 9950X) need it set, so we turn
+// "xor ecx,ecx; mov [start_lo],ecx" (+0x0f, 9 bytes) into "mov ecx,hi; nop x4". The start count stores of ECX are
+// dead anyway, rdtsc's EAX/EDX overwrite them right after.
+static void patchHod4CpuFrequency(uint32_t izTimerInitialize)
+{
+    uint64_t cpuFreq = getPatchCpuFrequency();
+    if (cpuFreq == 0)
+        return;
+
+    patchMemoryFromString(izTimerInitialize + 0x0f, "b90000000090909090");
+    setVariable(izTimerInitialize + 0x10, (uint32_t)(cpuFreq >> 32));
+    setVariable(izTimerInitialize + 0x2f, (uint32_t)cpuFreq);
+}
 
 extern uint32_t gId;
 char elfID[4];
@@ -46,6 +162,7 @@ void *amDipswContextAddr;
 
 extern void (*CPlayer_MainOri)(int);
 
+extern void (*vf5SetBroadcastAddrOri)(int, int, char *);
 extern void *customCursor;
 extern void *touchCursor;
 extern void *blankCursor;
@@ -115,6 +232,45 @@ static void nirinHandleRead(void)
     log_info("Nirin: handlebar calibration %d (left) to %d (right)", *leftMax, *rightMax);
 }
 
+// Nirin's battle (clBattle, at 0x091C64A0, made with -netuse): each frame clBattle::update reads what the other
+// cabinets sent. Its own state word (+0x2C: the PCB index in bits 0-1, the entry in 2-4, a challenger's entry in 5,
+// the scene in 6-10, the master in 12, accepting challengers in 13) goes to the others, whose words land at
+// +0x56C + 0x10 * their index; the course of each (+0x550) comes from the master. The race's challenger counts the
+// others accepting (clBattle::getBattlePlayer) for two seconds before it gives up (clSeqIncursionSelectThread::
+// waitBattle). Each change of these, of the connections (clNetwork's slots) and of the work space's incursion flags is
+// logged, to see where a battle stops
+static void (*nirinBattleUpdateOriginal)(void *battle);
+
+static void nirinBattleUpdate(void *battle)
+{
+    static char last[256];
+    nirinBattleUpdateOriginal(battle);
+    const uint8_t *b = battle;
+    const uint8_t *network = *(const uint8_t *const *)0x0892571C;
+    const uint8_t *link = network ? *(const uint8_t *const *)network : NULL;
+    const uint8_t *work = *(const uint8_t *const *)0x089256D8;
+    char state[256];
+    int length = snprintf(state, sizeof(state), "me %d state %04x course %d %d %d %d member %d%d%d%d",
+                          *(const int *)(b + 0x28D08), *(const uint16_t *)(b + 0x2C), (int8_t)b[0x550],
+                          (int8_t)b[0x551], (int8_t)b[0x552], (int8_t)b[0x553], b[0x28CEC], b[0x28CED], b[0x28CEE],
+                          b[0x28CEF]);
+    for (int i = 0; i < 4 && length > 0 && length < (int)sizeof(state); i++)
+    {
+        const uint8_t *slot = link ? link + 0x20 + 12 * i : NULL;
+        int connected = slot && link[0x0C] && slot[4] && !slot[5] && !slot[6] && !*(const int *)(link + 0x58);
+        length += snprintf(state + length, sizeof(state) - length, ", %d:%s%04x", i, connected ? "" : "off ",
+                           *(const uint16_t *)(b + 0x56C + 0x10 * i));
+    }
+    if (work && length > 0 && length < (int)sizeof(state))
+        snprintf(state + length, sizeof(state) - length, ", incursion %d switch %d guest %d", work[0x141], work[0x58],
+                 work[0x14D]);
+    if (strcmp(state, last) != 0)
+    {
+        strcpy(last, state);
+        log_info("Nirin: battle %s", state);
+    }
+}
+
 // Initial D 4's feedback board (cFeedbackSCI): the Sega servo board's 4-byte frames (84 torque, 85 vibration, 86
 // viscosity...), written to its serial port by _sSCI::send, which only that board uses. The port is never opened
 // (its initPolling is skipped): the frames go to the loader's FFB model, the agent and the network outputs, as the
@@ -169,6 +325,131 @@ static void mt3RivalFeatureFix(void)
         return;
     }
     log_warn("Maximum Tune: GetStoryRivalFeature's start position read not recognized, not patched");
+}
+
+// Maximum Tune 3 and 3DX+ write their traces ("[mseqEntry] ...", the link's join steps) to clMain's stream, whose
+// clLogBuf::sync cuts them in lines and drops them in this build: they go to the log. libstdc++'s streambuf keeps the
+// written text from pbase (+0x10) to pptr (+0x14); sync empties it and gives the stream its priority back (+0x24, 7)
+static int mt3LogBufSync(char *buffer)
+{
+    char *begin = *(char **)(buffer + 0x10), *end = *(char **)(buffer + 0x14);
+    while (begin && begin < end)
+    {
+        const char *newline = memchr(begin, '\n', (size_t)(end - begin));
+        int length = (int)((newline ? newline : end) - begin);
+        if (length > 0)
+            log_info("Maximum Tune: %.*s", length, begin);
+        begin += length + 1;
+    }
+    *(char **)(buffer + 0x14) = *(char **)(buffer + 0x10);
+    *(int *)(buffer + 0x24) = 7;
+    return 0;
+}
+
+// Their menus take a choice when the accelerator goes above 0.7 (clMenuInput::exec: the event at +0x14, 1 for the
+// accelerator, 2 for the brake, as the pedals cross it; the pedals are clInputDevice +0x30 and +0x34). Each crossing
+// of the pedals and each event is logged, to tell a press of the cabinet's from one the game sees on its own
+static void (*mt3MenuInputExecOriginal)(void *input);
+static void *(*mt3InputDeviceOf)(int player);
+
+static void mt3MenuInputExec(void *input)
+{
+    static int gasAbove, brakeAbove;
+    mt3MenuInputExecOriginal(input);
+    const char *device = mt3InputDeviceOf ? mt3InputDeviceOf(0) : NULL;
+    float gas = device ? *(const float *)(device + 0x30) : 0, brake = device ? *(const float *)(device + 0x34) : 0;
+    if ((gas > 0.7f) != gasAbove || (brake > 0.7f) != brakeAbove)
+    {
+        gasAbove = gas > 0.7f;
+        brakeAbove = brake > 0.7f;
+        log_info("Maximum Tune: menu pedals, accelerator %.3f, brake %.3f", gas, brake);
+    }
+    int event = *(const int *)((const char *)input + 0x14);
+    if (event == 1 || event == 2)
+        log_info("Maximum Tune: menu input, %s", event == 1 ? "accelerator (decide)" : "brake (cancel)");
+}
+
+// Maximum Tune 3DX+'s "USB DONGLE ERROR" box (clCoinDispThread::run): its key classes' state (clHasp, clHasp2: a
+// status, 0 when the last call went well, then the handle; clHasp's low battery after them), and in link the other
+// cabinets' errors (clNet::setHaspError, sent with the link's packets). Logged as warnings, on change: the cabinets'
+// launcher logs those only
+static int (*mt3Hasp2BoolOriginal)(const void *hasp2);
+static void (*mt3SetHaspErrorOriginal)(void *net, int error);
+static void *(*mt3HaspOf)(void);
+
+static int mt3Hasp2Bool(const void *hasp2)
+{
+    static char last[128];
+    int valid = mt3Hasp2BoolOriginal(hasp2);
+    const int *state2 = *(const int *const *)hasp2;
+    const void *hasp = mt3HaspOf ? mt3HaspOf() : NULL;
+    const int *state = hasp ? *(const int *const *)hasp : NULL;
+    char text[128];
+    snprintf(text, sizeof(text), "clHasp status %d handle %d battery %s, clHasp2 status %d handle %d",
+             state ? state[0] : 0, state ? state[1] : 0, state && ((const uint8_t *)state)[8] ? "low" : "ok",
+             state2[0], state2[1]);
+    if (strcmp(text, last) != 0)
+    {
+        strcpy(last, text);
+        log_warn("Maximum Tune: HASP %s", text);
+    }
+    return valid;
+}
+
+static void mt3SetHaspError(void *net, int error)
+{
+    static int last = -1;
+    if ((error & 1) != last)
+    {
+        last = error & 1;
+        log_warn("Maximum Tune: HASP error sent to the link: %s", last ? "yes" : "no");
+    }
+    mt3SetHaspErrorOriginal(net, error);
+}
+
+static void mt3HaspTraceInstall(void)
+{
+    void *hasp2Bool = findStaticFnAddr("_ZNK7clHasp2cvbEv");
+    void *setHaspError = findStaticFnAddr("_ZN5clNet12setHaspErrorEb");
+    mt3HaspOf = findStaticFnAddr("_ZN6clHasp11getInstanceEv");
+    if (hasp2Bool && mt3HaspOf)
+        mt3Hasp2BoolOriginal = trampolineHook(hasp2Bool, mt3Hasp2Bool, 0);
+    if (setHaspError)
+        mt3SetHaspErrorOriginal = trampolineHook(setHaspError, mt3SetHaspError, 0);
+}
+
+// Maximum Heat 3D drawn for its cabinet's stereoscopic monitor (data/csv/monitor_3d.csv USE_3D, TYPE LINE_BY_LINE:
+// each eye on every other line), unreadable on an ordinary screen, and its test menu has no 2D setting. Unless
+// [Game.maxheat3d] STEREO_3D, clMonitor3D::Use3D answers no: the game draws in 2D, as with USE_3D FALSE
+static int maximumHeat3dUse3d(const void *monitor)
+{
+    (void)monitor;
+    return 0;
+}
+
+static void maximumHeat3dFlat(void)
+{
+    void *use3d = findStaticFnAddr("_ZNK11clMonitor3D5Use3DEv");
+    if (!use3d)
+    {
+        log_warn("Maximum Heat 3D: clMonitor3D::Use3D not found, its picture stays in 3D");
+        return;
+    }
+    detourFunction((size_t)use3d, maximumHeat3dUse3d);
+    log_info("Maximum Heat 3D: drawn in 2D ([Game.maxheat3d] STEREO_3D for the 3D monitor)");
+}
+
+static void mt3LogBufInstall(void)
+{
+    void *sync = findStaticFnAddr("_ZN8clLogBuf4syncEv");
+    if (sync)
+        detourFunction((size_t)sync, mt3LogBufSync);
+    else
+        log_warn("Maximum Tune: clLogBuf::sync not found, its traces not logged");
+    void *exec = findStaticFnAddr("_ZN11clMenuInput4execEv");
+    mt3InputDeviceOf = findStaticFnAddr("_ZN13clInputDevice11getInstanceEi");
+    if (exec && mt3InputDeviceOf)
+        mt3MenuInputExecOriginal = trampolineHook(exec, mt3MenuInputExec, 0);
 }
 
 int amDongleInit()
@@ -363,6 +644,22 @@ static int harleyAnalogRemapHook(void *a, void *b, uint32_t channel, void *d)
     }
 
     return originalAmJvspAckAnalogInput(a, b, remappedChannel, d);
+}
+
+// Rambo has no reload button, on the cabinet you reload by aiming off-screen. Every reload
+// check in the game calls GunMgr_GetReloadOn(), so we also return true while Reload (BUTTON_2) is held.
+static uint32_t ramboGunMgrAddr;
+static int ramboGetReloadOn(unsigned char player)
+{
+    uint32_t gunMgr = *(uint32_t *)(uintptr_t)ramboGunMgrAddr;
+    if (gunMgr == 0)
+        return 0;
+
+    // Each player has a 0x30 byte input struct starting at 0x34, the off-screen flag is at +0x0c
+    if (*(int *)(uintptr_t)(gunMgr + 0x34 + player * 0x30 + 0x0c))
+        return 1;
+
+    return getSwitch(player + 1, BUTTON_2);
 }
 
 #ifdef _WIN32
@@ -733,10 +1030,6 @@ int initPatch()
                 replaceCallAtAddress(0x082d48ac, compileWithCGC);
                 replaceCallAtAddress(0x082d4b3b, compileWithCGC);
             }
-            // Turns off the opponent marker at higher resolutions because it is out of place.
-            // if (getConfig()->width > 1360)
-            //     detourFunction(0x080f19a6, stubRetZero);
-
             if (getConfig()->harleyAnalogRemap)
                 originalAmJvspAckAnalogInput = trampolineHook((void *)0x08398737, harleyAnalogRemapHook, 6);
         }
@@ -1355,6 +1648,7 @@ int initPatch()
             detourFunction(0x0821e6dc, stubRetOne);          // isEthLinkUp
             patchMemoryFromString(0x082cb412, "c0270900");   // tickInitStoreNetwork
             patchMemoryFromString(0x082cb6d9, "e950010000"); // tickWaitDHCP
+            patchMemoryFromString(0x082cb6bf, "e96a010000"); // tickWaitDHCP: its success, before the backup record's DHCP bit
             patchMemoryFromString(0x082cce58, "EB");         // Skip Kickback initialization
             patchMemoryFromString(0x08799d8c, "52");         // Skips initialization
             patchMemoryFromString(0x08799d9c, "cf");         // Skips initialization
@@ -2542,8 +2836,12 @@ int initPatch()
             detourFunction(0x08190e42, amDipswGetData);
             detourFunction(0x08190eba, amDipswSetLed);
 
-            // Taken from original patched OUTRUN 2 SP SDX by Android and improved a little
-            patchMemoryFromString(0x08105383, "e91f000000");
+            // Makes FFB work at any camera view. An ELF that already has it (its camera check NOPed, as the
+            // TeknoParrot copies) is left as it is: the byte would turn its NOPs into a call, the race start crashing
+            if (*(volatile uint8_t *)0x081053a0 != 0x90)
+                patchMemoryFromString(0x081053a0, "ff");
+
+            // HMM allocator: fixes the amemory allocator on modern linux distributions
             patchMemoryFromString(0x081095ff, "9090");
             patchMemoryFromString(0x08109603, "9090");
             patchMemoryFromString(0x08109609, "77");
@@ -2598,8 +2896,12 @@ int initPatch()
             detourFunction(0x08190db6, amDipswGetData);
             detourFunction(0x08190e2e, amDipswSetLed);
 
-            // Taken from original patched OUTRUN 2 SP SDX by Android and improved a little
-            patchMemoryFromString(0x08105317, "e91f000000");
+            // Makes FFB work at any camera view. An ELF that already has it (its camera check NOPed, as the
+            // TeknoParrot copies) is left as it is: the byte would turn its NOPs into a call, the race start crashing
+            if (*(volatile uint8_t *)0x08105334 != 0x90)
+                patchMemoryFromString(0x08105334, "ff");
+
+            // HMM allocator: fixes the amemory allocator on modern linux distributions
             patchMemoryFromString(0x08109593, "9090");
             patchMemoryFromString(0x08109597, "9090");
             patchMemoryFromString(0x0810959D, "77");
@@ -2623,8 +2925,13 @@ int initPatch()
             }
             detourFunction(0x0804d148, or2snprintf); // Fixes a bug in snprintf libc 2.39??
 
-            // Only apply these patches if skipOutrunCabinetCheck is enabled
-            if (config->skipOutrunCabinetCheck)
+            // Only apply these patches if skipOutrunCabinetCheck is enabled, for a cabinet without a drive board. The
+            // emulated board passes the checks: skipping the steering wheel's as well left the wheel without force
+            // feedback (a user's report, 30/10)
+            if (config->skipOutrunCabinetCheck && getConfig()->emulateDriveboard)
+                log_warn("SKIP_OUTRUN_CABINET_CHECK ignored: the emulated drive board passes the cabinet checks, and "
+                         "skipping them leaves the wheel without force feedback");
+            else if (config->skipOutrunCabinetCheck)
             {
                 // Bypass checks for Actuator and Force Feedback
                 detourFunction(0x08103eaa, stubRetOne); // Steering wheel
@@ -2723,6 +3030,11 @@ int initPatch()
             detourFunction(0x0814012c, stubRetZero);
             patchMemoryFromString(0x08052cb2, "9090909090");
             cacheModedShaderFiles();
+
+            // Texture glitch hooks
+            replaceCallAtAddress(0x0805ad98, phBindFeedbackTexture);
+            replaceCallAtAddress(0x0805aeaa, phBindFeedbackTexture);
+            replaceCallAtAddress(0x0805c93b, phBindFeedbackTexture);
         }
         break;
         case QUIZ_AXA_SBMS:
@@ -2815,6 +3127,13 @@ int initPatch()
             detourFunction(0x082c3018, amDipswExit);
             detourFunction(0x082c308d, amDipswGetData);
             detourFunction(0x082c3103, amDipswSetLed);
+            detourFunction(0x080c7192, stubRetZero); // AppGarbageCollectionOnce, silence log spam
+            // Reload button (emulated JVS only, a passthrough board has no such switch)
+            if (getConfig()->emulateJVS)
+            {
+                ramboGunMgrAddr = 0x0842fe74;
+                detourFunction(0x08067bd6, ramboGetReloadOn);
+            }
 
             securityBoardSetDipSwitch(1, getConfig()->ramboGunsSwitch);
 
@@ -2849,6 +3168,13 @@ int initPatch()
             detourFunction(0x082c2f0c, amDipswExit);
             detourFunction(0x082c2f81, amDipswGetData);
             detourFunction(0x082c2ff7, amDipswSetLed);
+            detourFunction(0x080c70d6, stubRetZero); // AppGarbageCollectionOnce, silence log spam
+            // Reload button (emulated JVS only, a passthrough board has no such switch)
+            if (getConfig()->emulateJVS)
+            {
+                ramboGunMgrAddr = 0x084304d4;
+                detourFunction(0x08067b3e, ramboGetReloadOn);
+            }
 
             securityBoardSetDipSwitch(1, getConfig()->ramboGunsSwitch);
 
@@ -2895,6 +3221,8 @@ int initPatch()
             sharedMkdir("save0", 0755);
             sharedMkdir("save1", 0755);
             deadHeatIoInstall(); // the N2 I/O board, as Dead Heat's
+            detourFunction(0x08084B80, nirinGetIPString); // the cabinets' addresses for its link
+            nirinBattleUpdateOriginal = trampolineHook((void *)0x080DD510, nirinBattleUpdate, 0); // its battle's traces
         }
         break;
         case WANGAN_MIDNIGHT_MT3:
@@ -2908,6 +3236,8 @@ int initPatch()
             deadHeatIoInstall(); // the N2 I/O board as Nirin's, the Kickback wheel board as Dead Heat's
             n2CardPrinterInstall(); // the card reader-printer on its serial port, its cards in files
             mt3RivalFeatureFix();   // the real-time movie's rival without a character: no garbage start position
+            mt3LogBufInstall();     // its traces in the log
+            mt3HaspTraceInstall();  // its key's state and the link's key errors, as warnings
             // [Game.mt3] NO_CARD_READER: played as with the test menu's CARD R/W OFF (clTestMode::isNoUseCardDevice);
             // isEnableCardDevice gives 0 then, as it does with CARD R/W OFF (3DX+ asks it for its card screens)
             void *noCardDevice = findStaticFnAddr("_ZNK10clTestMode17isNoUseCardDeviceEv");
@@ -2936,6 +3266,11 @@ int initPatch()
             gaelcoIoInstall(); // their interface board, reached through Gaelco's system calls
         }
         break;
+        case CRUISN_BLAST:
+        {
+            cruisnBlastInstall(); // its dongle, its cabinet's paths (hardware/rawthrills)
+        }
+        break;
         case MAXIMUM_HEAT_3D:
         {
             // Dead Heat's engine (US DRIVE rev. 8807): the same patches, at its addresses, but its PCB ID: clNet's is
@@ -2947,6 +3282,8 @@ int initPatch()
             patchMemoryFromString(0x08536480, "c3"); // the network object's teardown
             patchMemoryFromString(0x0853E830, "c3"); // the audio object's teardown
             deadHeatIoInstall();
+            if (!getConfig()->stereo3d)
+                maximumHeat3dFlat();
         }
         break;
         case R_TUNED_SBQW:
@@ -3017,6 +3354,24 @@ int initPatch()
             amDipswContextAddr = (void *)0x0809c12c;
             detourFunction(0x0805c200, amDipswInit);
             detourFunction(0x0805c383, amDipswSetLed);
+            detourFunction(0x0805ebe3, stubRetOne); // amDongleIsDevelop
+        }
+        break;
+        case SEGABOOT_2_4:
+        {
+            // amDongle and amDipsw drive the SMBus/GPIO with raw in/out port instructions, which
+            // fault on Windows. The remaining dongle I/O (SMBus send/recv, amDongleExit) only runs
+            // when amDongleInit has set its context flag at 0x080b9b80, so detouring it covers them.
+            detourFunction(0x08088054, amDongleInit);
+            detourFunction(0x08088410, amDongleIsAvailable);
+            amDipswContextAddr = (void *)0x080b974c; // amDipswInit's "initialized" flag
+            detourFunction(0x0808576c, amDipswInit);
+            detourFunction(0x08085808, amDipswExit);
+            detourFunction(0x0808587e, amDipswGetData);
+            detourFunction(0x080858f6, amDipswSetLed);
+            
+            detourFunction(0x08088430, stubRetOne); //amDongleIsDevelop
+            setVariable(0x080a022c, (size_t)"3.00"); // CPU MODEL names {UNKNOWN, PENTIUM 4, CELERON}, replace UNKNOWN
         }
         break;
         case SEGA_RACE_TV_SBPF:
@@ -3087,6 +3442,8 @@ int initPatch()
             // Shader Fixes
             cacheModedShaderFiles();
 
+            detourFunction(0x0804c8b4, gl_XGetProcAddressARB); // glXGetProcAddressARB
+
             //  test GLX
             //  detourFunction(0x0804c8b4, gl_XGetProcAddressARB); // glXGetProcAddressARB
             //  detourFunction(0x0804ce44, glXToSDLSwapBuffers);   // glXSwapBuffers
@@ -3103,11 +3460,7 @@ int initPatch()
                 detourFunction(0x0804be14, hod4VsPrintf);
             }
 
-            if (getConfig()->cpuFreqGhz != 0.0f)
-            {
-                uint32_t cpuFreq = (uint32_t)(getConfig()->cpuFreqGhz * 998000000.0);
-                setVariable(0x0828ea13, cpuFreq);
-            }
+            patchHod4CpuFrequency(0x0828e9e4); // IzTimerInitialize
         }
         break;
         case THE_HOUSE_OF_THE_DEAD_4_SBLC_REVA_TEST:
@@ -3124,6 +3477,9 @@ int initPatch()
 
             // CPU patch to support AMD processors
             patchMemoryFromString(0x0804e46c, "9090909090"); //__intel_new_proc_init_P
+
+            // Enables gun vibration
+            securityBoardSetDipSwitch(1, 1);
         }
         break;
         case THE_HOUSE_OF_THE_DEAD_4_SBLC_REVB:
@@ -3169,6 +3525,8 @@ int initPatch()
             // Shader Fixes
             cacheModedShaderFiles();
 
+            detourFunction(0x0804c8e4, gl_XGetProcAddressARB); // glXGetProcAddressARB
+
             // test GLX
             // detourFunction(0x0804c8e4, gl_XGetProcAddressARB); // glXGetProcAddressARB
             // detourFunction(0x0804ce64, glXToSDLSwapBuffers);   // glXSwapBuffers
@@ -3185,11 +3543,7 @@ int initPatch()
                 detourFunction(0x0804be04, hod4VsPrintf);
             }
 
-            if (getConfig()->cpuFreqGhz != 0.0f)
-            {
-                uint32_t cpuFreq = (uint32_t)(getConfig()->cpuFreqGhz * 998000000.0);
-                setVariable(0x08289353, cpuFreq);
-            }
+            patchHod4CpuFrequency(0x08289324); // IzTimerInitialize
         }
         break;
         case THE_HOUSE_OF_THE_DEAD_4_SBLC_REVB_TEST:
@@ -3206,6 +3560,9 @@ int initPatch()
 
             // CPU patch to support AMD processors
             patchMemoryFromString(0x08049f4d, "9090909090"); //__intel_new_proc_init_P
+
+            // Enables gun vibration
+            securityBoardSetDipSwitch(1, 1);
         }
         break;
         case THE_HOUSE_OF_THE_DEAD_4_SBLC_REVC:
@@ -3233,6 +3590,8 @@ int initPatch()
             // Shader Fixes
             cacheModedShaderFiles();
 
+            detourFunction(0x0804c8e4, gl_XGetProcAddressARB); // glXGetProcAddressARB
+
             // test GLX
             // detourFunction(0x0804c8e4, gl_XGetProcAddressARB); // glXGetProcAddressARB
             // detourFunction(0x0804ce64, glXToSDLSwapBuffers);   // glXSwapBuffers
@@ -3249,11 +3608,7 @@ int initPatch()
                 detourFunction(0x0804be04, hod4VsPrintf);
             }
 
-            if (getConfig()->cpuFreqGhz != 0.0f)
-            {
-                uint32_t cpuFreq = (uint32_t)(getConfig()->cpuFreqGhz * 998000000.0);
-                setVariable(0x08289353, cpuFreq);
-            }
+            patchHod4CpuFrequency(0x08289324); // IzTimerInitialize
         }
         break;
         case THE_HOUSE_OF_THE_DEAD_4_SBLC_REVC_TEST:
@@ -3270,6 +3625,9 @@ int initPatch()
 
             // CPU patch to support AMD processors
             patchMemoryFromString(0x08049f4d, "9090909090"); //__intel_new_proc_init_P
+
+            // Enables gun vibration
+            securityBoardSetDipSwitch(1, 1);
         }
         break;
         case THE_HOUSE_OF_THE_DEAD_4_SPECIAL_SBLS:
@@ -3289,13 +3647,14 @@ int initPatch()
             // CPU patch to support AMD processors
             patchMemoryFromString(0x0804d1d4, "9090909090"); //__intel_new_proc_init_P
 
+            // CRI's VSYNC thread runs the vsync servers twice per tick, so a Sofdec movie with no
+            // audio track (title.sfd) gets its clock advanced 2 frames per frame and skips every
+            // other one. Drop the second call.
+            patchMemoryFromString(0x08338c8f, "9090909090");
+
             // Shader Fixes
             cacheModedShaderFiles();
-            if (getConfig()->cpuFreqGhz != 0.0f)
-            {
-                uint32_t cpuFreq = (uint32_t)(getConfig()->cpuFreqGhz * 998000000.0);
-                setVariable(0x0826829b, cpuFreq);
-            }
+            patchHod4CpuFrequency(0x0826826c); // IzTimerInitialize
         }
         break;
         case THE_HOUSE_OF_THE_DEAD_4_SPECIAL_SBLS_REVB:
@@ -3315,13 +3674,16 @@ int initPatch()
             // CPU patch to support AMD processors
             patchMemoryFromString(0x0804d6c4, "9090909090"); //__intel_new_proc_init_P
 
+            detourFunction(0x0804cf10, gl_XGetProcAddressARB); // glXGetProcAddressARB
+
+            // CRI's VSYNC thread runs the vsync servers twice per tick, so a Sofdec movie with no
+            // audio track (title.sfd) gets its clock advanced 2 frames per frame and skips every
+            // other one. Drop the second call.
+            patchMemoryFromString(0x083a61e7, "9090909090");
+
             // Shader Fixes
             cacheModedShaderFiles();
-            if (getConfig()->cpuFreqGhz != 0.0f)
-            {
-                uint32_t cpuFreq = (uint32_t)(getConfig()->cpuFreqGhz * 998000000.0);
-                setVariable(0x082d019d, cpuFreq);
-            }
+            patchHod4CpuFrequency(0x082d016e); // IzTimerInitialize
         }
         break;
         case THE_HOUSE_OF_THE_DEAD_4_SPECIAL_SBLS_REVB_TEST:
@@ -3581,10 +3943,29 @@ int initPatch()
             detourFunction(0x088ad795, amDipswGetData);
             detourFunction(0x088ad80b, amDipswSetLed); // Stub amDipswSetLed
 
-            patchMemoryFromString(0x080e4c9b, "EB");
-            patchMemoryFromString(0x08108444, "EB");
-            patchMemoryFromString(0x081229c0, "05");
-            detourFunction(0x08123240, stubReturn);
+#ifdef __linux__
+            if (getConfig()->enableNetworkPatches)
+            {
+                // Skip dhcpd-bin check
+                detourFunction(0x088b4f0e, stubRetZero);
+
+                // Patch the broadcast address
+                vf5SetBroadcastAddrOri = (void (*)(int, int, char *))trampolineHook((void *)0x08122a2c, setVf5BroadcastAddr, 7);
+            }
+            else
+            {
+#endif
+                patchMemoryFromString(0x080e4c9b, "EB");
+                patchMemoryFromString(0x08108444, "EB");
+                patchMemoryFromString(0x081229c0, "05");
+                detourFunction(0x08123240, stubReturn);
+#ifdef __linux__
+            }
+#endif
+
+            // Patch to accept other res as server
+            patchMemoryFromString(0x08108455, "eb");
+
             patchMemoryFromString(0x88CAC4A, "2e2f72616d2f746f2e74787400");     // Patch /home/disk2 folder
             patchMemoryFromString(0x88CAC61, "2e2f72616d2f66726f6d2e74787400"); // Patch /home/disk2 folder
             patchMemoryFromString(0x88CAC7A, "2e2f72616d2f2e746d7000");         // Patch /home/disk2 folder
@@ -3592,6 +3973,9 @@ int initPatch()
             patchMemoryFromString(0x88CACBD, "2e2f666f6f3100");                 // Patch /home/disk2 folder
             patchMemoryFromString(0x88CACCE, "2e2f666f6f3200");                 // Patch /home/disk2 folder
             patchMemoryFromString(0x89DE5AA, "2e2f00");                         // Patch /home/disk2 folder
+
+            patchMemoryFromString(0x88cacad, "2e2f72616d00");
+            patchMemoryFromString(0x89ec9a4, "2e2f00");
             if (GPUVendor != NVIDIA_GPU)
             {
                 detourFunction(0x08052840, gl_ProgramStringARB);
@@ -3616,10 +4000,29 @@ int initPatch()
             detourFunction(0x088b01ad, amDipswGetData);
             detourFunction(0x088b0223, amDipswSetLed); // Stub amDipswSetLed
 
-            patchMemoryFromString(0x080e4ff5, "EB");
+#if __linux__
+            if (getConfig()->enableNetworkPatches)
+            {
+                // Skip dhcpd-bin check
+                detourFunction(0x088b76e6, stubRetZero);
+
+                // Patch the broadcast address
+                vf5SetBroadcastAddrOri = (void (*)(int, int, char *))trampolineHook((void *)0x08122a60, setVf5BroadcastAddr, 7);
+            }
+            else
+            {
+
+#endif
+                patchMemoryFromString(0x080e4ff5, "EB");
+                patchMemoryFromString(0x081084d5, "EB");
+                patchMemoryFromString(0x081229f4, "05");
+                detourFunction(0x0812326e, stubReturn);
+#if __linux__
+            }
+#endif
+
+            // Patch Resolution
             patchMemoryFromString(0x081084d5, "EB");
-            patchMemoryFromString(0x081229f4, "05");
-            detourFunction(0x0812326e, stubReturn);
             patchMemoryFromString(0x88CD42A, "2e2f72616d2f746f2e74787400");     // Patch /home/disk2 folder
             patchMemoryFromString(0x88CD441, "2e2f72616d2f66726f6d2e74787400"); // Patch /home/disk2 folder
             patchMemoryFromString(0x88CD45A, "2e2f72616d2f2e746d7000");         // Patch /home/disk2 folder
@@ -3627,6 +4030,9 @@ int initPatch()
             patchMemoryFromString(0x88CD49D, "2e2f666f6f3100");                 // Patch /home/disk2 folder
             patchMemoryFromString(0x88CD4AE, "2e2f666f6f3200");                 // Patch /home/disk2 folder
             patchMemoryFromString(0x89ED9C4, "2e2f00");                         // Patch /home/disk2 folder
+
+            patchMemoryFromString(0x88cd48d, "2e2f72616d00");
+            patchMemoryFromString(0x89ed9c4, "2e2f00");
 
             if (GPUVendor != NVIDIA_GPU)
             {
@@ -4087,8 +4493,7 @@ int initPatch()
                 detourFunction(0x0804d628, gl_Vertex3f);
                 detourFunction(0x0804dc58, gl_TexCoord2f);
                 patchMemoryFromString(0x0827473e, "31FF90");
-                // patchMemory(0x08173d17, "9090");
-                // detourFunction(0x0804da38, gl_ProgramStringARB);
+
                 cacheModedShaderFiles();
                 // Had to intercept some CPP file methods.
                 replaceCallAtAddress(0x0819ccaf, vt3Open);

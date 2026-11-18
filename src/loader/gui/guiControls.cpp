@@ -21,9 +21,11 @@
 
 #include "guiCommon.h"
 #include "../config/config.h"
+#include "../redirections/writeDir.h"
 extern "C"
 {
 #include "../config/iniParser.h"
+#include "../hardware/lindbergh/forceFeedback.h"
 #include "../hardware/lindbergh/jvs.h"
 #include "../input/controlIniGen.h"
 }
@@ -50,6 +52,8 @@ bool g_loaded = false;
 std::map<std::string, std::vector<Row>> g_rows; // section -> its bindings, in the file's order
 std::vector<Row> g_configRows;                  // [Config], in the file's order
 int g_section = -1;                             // the game type a device's page shows, 1..5
+std::map<std::string, std::map<std::string, std::string>> g_defaults; // section -> action -> as a new controls.ini has it
+bool g_defaultsRead = false;
 
 enum DeviceKind
 {
@@ -69,6 +73,7 @@ struct Device
 struct Capture
 {
     bool active = false;
+    bool append = false; // "Add": the input joins the device's ones; "Map": it replaces them
     std::string section;
     size_t row = 0;
     float mouseX = 0.0f, mouseY = 0.0f; // mouse motion since the capture started
@@ -87,54 +92,54 @@ struct Mapping
 const char *actionLabel(const std::string &name)
 {
     static const std::map<std::string, const char *> labels = {
-        {"Test", "Test"},
-        {"Coin", "Coin"},
-        {"Start", "Start"},
-        {"Service", "Service"},
-        {"ExitGame", "Exit the game"},
-        {"Steer", "Steering"},
-        {"Gas", "Accelerator"},
-        {"Brake", "Brake"},
-        {"Steer_Left", "Steer left"},
-        {"Steer_Right", "Steer right"},
-        {"Gas_Digital", "Accelerator (digital)"},
-        {"Brake_Digital", "Brake (digital)"},
-        {"GearUp", "Gear up"},
-        {"GearDown", "Gear down"},
-        {"ViewChange", "Change view"},
-        {"MusicChange", "Change music"},
-        {"Boost", "Boost"},
-        {"BoostRight", "Boost right"},
-        {"Up", "Up"},
-        {"Down", "Down"},
-        {"Left", "Left"},
-        {"Right", "Right"},
-        {"Button1", "Button 1"},
-        {"Button2", "Button 2"},
-        {"Button3", "Button 3"},
-        {"CardInsert", "Insert card"},
-        {"Card1Insert", "Insert card 1"},
-        {"Card2Insert", "Insert card 2"},
-        {"Trigger", "Trigger"},
-        {"Reload", "Reload"},
-        {"GunButton", "Gun button"},
-        {"ActionButton", "Action button"},
-        {"PedalLeft", "Left pedal"},
-        {"PedalRight", "Right pedal"},
-        {"GunX", "Gun X"},
-        {"GunY", "Gun Y"},
-        {"Flying_X", "Stick X"},
-        {"Flying_Y", "Stick Y"},
-        {"Flying_Left", "Stick left"},
-        {"Flying_Right", "Stick right"},
-        {"Flying_Up", "Stick up"},
-        {"Flying_Down", "Stick down"},
-        {"Throttle", "Throttle"},
-        {"Throttle_Accelerate", "Throttle up"},
-        {"Throttle_Slowdown", "Throttle down"},
-        {"GunTrigger", "Gun trigger"},
-        {"MissileTrigger", "Missile trigger"},
-        {"ClimaxSwitch", "Climax switch"},
+        {"Test", N_("Test")},
+        {"Coin", N_("Coin")},
+        {"Start", N_("Start")},
+        {"Service", N_("Service")},
+        {"ExitGame", N_("Exit the game")},
+        {"Steer", N_("Steering")},
+        {"Gas", N_("Accelerator")},
+        {"Brake", N_("Brake")},
+        {"Steer_Left", N_("Steer left")},
+        {"Steer_Right", N_("Steer right")},
+        {"Gas_Digital", N_("Accelerator (digital)")},
+        {"Brake_Digital", N_("Brake (digital)")},
+        {"GearUp", N_("Gear up")},
+        {"GearDown", N_("Gear down")},
+        {"ViewChange", N_("Change view")},
+        {"MusicChange", N_("Change music")},
+        {"Boost", N_("Boost")},
+        {"BoostRight", N_("Boost right")},
+        {"Up", N_("Up")},
+        {"Down", N_("Down")},
+        {"Left", N_("Left")},
+        {"Right", N_("Right")},
+        {"Button1", N_("Button 1")},
+        {"Button2", N_("Button 2")},
+        {"Button3", N_("Button 3")},
+        {"CardInsert", N_("Insert card")},
+        {"Card1Insert", N_("Insert card 1")},
+        {"Card2Insert", N_("Insert card 2")},
+        {"Trigger", N_("Trigger")},
+        {"Reload", N_("Reload")},
+        {"GunButton", N_("Gun button")},
+        {"ActionButton", N_("Action button")},
+        {"PedalLeft", N_("Left pedal")},
+        {"PedalRight", N_("Right pedal")},
+        {"GunX", N_("Gun X")},
+        {"GunY", N_("Gun Y")},
+        {"Flying_X", N_("Stick X")},
+        {"Flying_Y", N_("Stick Y")},
+        {"Flying_Left", N_("Stick left")},
+        {"Flying_Right", N_("Stick right")},
+        {"Flying_Up", N_("Stick up")},
+        {"Flying_Down", N_("Stick down")},
+        {"Throttle", N_("Throttle")},
+        {"Throttle_Accelerate", N_("Throttle up")},
+        {"Throttle_Slowdown", N_("Throttle down")},
+        {"GunTrigger", N_("Gun trigger")},
+        {"MissileTrigger", N_("Missile trigger")},
+        {"ClimaxSwitch", N_("Climax switch")},
     };
     auto it = labels.find(name);
     return it != labels.end() ? tr(it->second) : name.c_str();
@@ -144,20 +149,20 @@ const char *actionLabel(const std::string &name)
 const char *optionLabel(const std::string &key)
 {
     static const std::map<std::string, const char *> labels = {
-        {"Steer_DeadZone", "Steering"},
-        {"Gas_DeadZone", "Accelerator"},
-        {"Brake_DeadZone", "Brake"},
-        {"FLYING_X_DeadZone", "Stick X"},
-        {"FLYING_Y_DeadZone", "Stick Y"},
-        {"Throttle_DeadZone", "Throttle"},
-        {"GunX_Centering", "Gun X centring"},
-        {"GunY_Centering", "Gun Y centring"},
-        {"ShakeIncreaseRate", "Screen shake: increase"},
-        {"ShakeDecayRate", "Screen shake: decay"},
-        {"ShakeMinScreenFraction", "Screen shake: minimum"},
-        {"CardInsert_Toggle", "Insert card: toggle"},
-        {"Card1Insert_Toggle", "Insert card 1: toggle"},
-        {"Card2Insert_Toggle", "Insert card 2: toggle"},
+        {"Steer_DeadZone", N_("Steering")},
+        {"Gas_DeadZone", N_("Accelerator")},
+        {"Brake_DeadZone", N_("Brake")},
+        {"FLYING_X_DeadZone", N_("Stick X")},
+        {"FLYING_Y_DeadZone", N_("Stick Y")},
+        {"Throttle_DeadZone", N_("Throttle")},
+        {"GunX_Centering", N_("Gun X centring")},
+        {"GunY_Centering", N_("Gun Y centring")},
+        {"ShakeIncreaseRate", N_("Screen shake: increase")},
+        {"ShakeDecayRate", N_("Screen shake: decay")},
+        {"ShakeMinScreenFraction", N_("Screen shake: minimum")},
+        {"CardInsert_Toggle", N_("Insert card: toggle")},
+        {"Card1Insert_Toggle", N_("Insert card 1: toggle")},
+        {"Card2Insert_Toggle", N_("Insert card 2: toggle")},
     };
     auto it = labels.find(key);
     return it != labels.end() ? tr(it->second) : nullptr;
@@ -179,6 +184,20 @@ bool isAnalog(const std::string &name)
 {
     return name == "Steer" || name == "Gas" || name == "Brake" || name == "GunX" || name == "GunY" || name == "Flying_X" ||
            name == "Flying_Y" || name == "Throttle";
+}
+
+// A pedal's axis mode, from where it rested when the capture started and the way it went: at the axis's bottom it is
+// the whole axis, at its top _INVERTED, in its middle the side it went to. Read whole, a pedal resting at the top
+// gave the full value released, one resting in the middle half of it.
+const char *pedalSuffix(const std::string &name, int rest, int delta)
+{
+    if (name != "Gas" && name != "Brake")
+        return "";
+    if (rest > 16000)
+        return "_INVERTED";
+    if (rest >= -16000)
+        return delta > 0 ? "_POSITIVE_SIDE" : "_NEGATIVE_SIDE";
+    return "";
 }
 
 std::string trim(const std::string &s)
@@ -272,6 +291,16 @@ std::vector<std::string> otherTokens(const Device &device, const std::string &va
     return out;
 }
 
+bool sameToken(const std::string &a, const std::string &b)
+{
+    return SDL_strcasecmp(a.c_str(), b.c_str()) == 0;
+}
+
+bool sameTokens(const std::vector<std::string> &a, const std::vector<std::string> &b)
+{
+    return std::equal(a.begin(), a.end(), b.begin(), b.end(), sameToken);
+}
+
 std::vector<Device> devices()
 {
     std::vector<Device> out;
@@ -353,7 +382,11 @@ std::string describe(const std::string &token)
     char name[32] = "";
     const char *s = token.c_str();
     if (hasPrefix(token, "KEY_"))
-        return token.substr(4);
+    {
+        // SDL's name: "Keypad +" for KEY_KP_PLUS
+        SDL_Scancode scancode = keyNameToScancode(token.c_str() + 4);
+        return scancode != SDL_SCANCODE_UNKNOWN ? SDL_GetScancodeName(scancode) : token.substr(4);
+    }
     if (token == "MOUSE_LEFT_BUTTON")
         return tr("Left button");
     if (token == "MOUSE_RIGHT_BUTTON")
@@ -365,7 +398,7 @@ std::string describe(const std::string &token)
     if (token == "MOUSE_AXIS_Y")
         return tr("Y axis");
     if (sscanf(s, "JOY%d_BUTTON_%d%n", &device, &number, &length) == 2 && s[length] == '\0')
-        return format(tr("Button %d"), number);
+        return format(tr("Button %d"), number + (getConfig()->buttonsFromOne ? 1 : 0));
     if (sscanf(s, "JOY%d_AXIS_%d%n", &device, &number, &length) == 2)
         return format(tr("Axis %d"), number) + axisSuffix(s + length);
     if (sscanf(s, "JOY%d_HAT%d_%31s", &device, &number, name) == 3)
@@ -381,6 +414,15 @@ std::string describe(const std::string &token)
     if (sscanf(s, "GC%d_AXIS_%31[^_]%n", &device, name, &length) == 2)
         return std::string(name) + axisSuffix(s + length);
     return token;
+}
+
+// Inputs as the page shows them: "Up, Button 3"; empty for none
+std::string describeAll(const std::vector<std::string> &tokens)
+{
+    std::string out;
+    for (const std::string &token : tokens)
+        out += (out.empty() ? "" : ", ") + describe(token);
+    return out;
 }
 
 // Whether an input is pressed now; a combination when all its parts are
@@ -399,7 +441,7 @@ bool pressed(const std::string &token)
     const char *s = token.c_str();
     if (hasPrefix(token, "KEY_"))
     {
-        SDL_Scancode scancode = SDL_GetScancodeFromName(token.c_str() + 4);
+        SDL_Scancode scancode = keyNameToScancode(token.c_str() + 4);
         return scancode != SDL_SCANCODE_UNKNOWN && SDL_GetKeyboardState(nullptr)[scancode];
     }
     if (hasPrefix(token, "MOUSE_") && token.find("_BUTTON") != std::string::npos)
@@ -435,8 +477,8 @@ bool pressed(const std::string &token)
     return false;
 }
 
-// The raw value, -32768..32767, of the first axis among some inputs: JOYn_AXIS_m or GCn_AXIS_name
-bool axisOf(const std::vector<std::string> &tokens, Sint16 *raw)
+// The raw value, -32768..32767, of the first axis among some inputs: JOYn_AXIS_m or GCn_AXIS_name; used: that input
+bool axisOf(const std::vector<std::string> &tokens, Sint16 *raw, std::string *used = nullptr)
 {
     for (const std::string &token : tokens)
     {
@@ -445,16 +487,35 @@ bool axisOf(const std::vector<std::string> &tokens, Sint16 *raw)
         if (sscanf(token.c_str(), "JOY%d_AXIS_%d", &device, &axis) == 2 && joystickOf(device))
         {
             *raw = SDL_GetJoystickAxis(joystickOf(device), axis);
+            if (used)
+                *used = token;
             return true;
         }
         if (sscanf(token.c_str(), "GC%d_AXIS_%31[^_ ,]", &device, name) == 2 && device >= 0 && device < MAX_JOYSTICKS &&
             sdlJoysticks.controllers[device])
         {
             *raw = SDL_GetGamepadAxis(sdlJoysticks.controllers[device], SDL_GetGamepadAxisFromString(name));
+            if (used)
+                *used = token;
             return true;
         }
     }
     return false;
+}
+
+// A pedal, 0 released to 1 pressed, as its input reads it: the whole axis, one side of it, a trigger, inverted
+float pedalLevel(const std::string &token, Sint16 raw)
+{
+    float level;
+    if (token.find("_POSITIVE_SIDE") != std::string::npos)
+        level = raw > 0 ? (float)raw / 32767.0f : 0.0f;
+    else if (token.find("_NEGATIVE_SIDE") != std::string::npos)
+        level = raw < 0 ? -(float)raw / 32768.0f : 0.0f;
+    else if (token.find("TRIGGER") != std::string::npos) // GCn_AXIS_LEFTTRIGGER: 0 to 32767
+        level = (float)raw / 32767.0f;
+    else
+        level = ((float)raw + 32768.0f) / 65535.0f;
+    return token.find("_INVERTED") != std::string::npos ? 1.0f - level : level;
 }
 
 Row *configRow(const std::string &key)
@@ -473,7 +534,8 @@ void load()
     // controllers' GUIDs in the game's folder): the game uses its built-in bindings, which have no row here to map.
     // They are written to the file first, as a new controls.ini has them, keeping what the file held.
     IniConfig *ini = g_file.empty() ? nullptr : iniLoad(g_file.c_str());
-    if (!g_file.empty() && !(ini && iniGetSection(ini, "Common")) && createDefaultControlsIni(g_file.c_str()) > 0)
+    if (!g_file.empty() && !writeDirRefused() && !(ini && iniGetSection(ini, "Common")) &&
+        createDefaultControlsIni(g_file.c_str()) > 0)
     {
         IniConfig *defaults = iniLoad(g_file.c_str());
         if (defaults && ini)
@@ -516,9 +578,18 @@ void setRow(Row &row, const std::string &value)
     }
 }
 
-void startCapture(const std::string &section, size_t row)
+// The row with the device's inputs replaced by those given, the other devices' kept
+void setDeviceTokens(const Device &device, Row &row, const std::vector<std::string> &mine)
+{
+    std::vector<std::string> tokens = otherTokens(device, row.value);
+    tokens.insert(tokens.end(), mine.begin(), mine.end());
+    setRow(row, join(tokens));
+}
+
+void startCapture(const std::string &section, size_t row, bool append)
 {
     g_capture.active = true;
+    g_capture.append = append;
     g_capture.section = section;
     g_capture.row = row;
     g_capture.mouseX = g_capture.mouseY = 0.0f;
@@ -532,45 +603,68 @@ void startCapture(const std::string &section, size_t row)
     }
 }
 
-// The input pressed replaces the device's ones; the other devices' stay
+// "Map": the input pressed replaces the device's ones; "Add": it joins them, once. The other devices' stay
 void finishCapture(const std::string &token)
 {
     std::vector<Row> &rows = g_rows[g_capture.section];
     if (g_capture.row < rows.size())
     {
         Row &row = rows[g_capture.row];
-        std::vector<std::string> tokens = otherTokens(g_mapping.device, row.value);
-        tokens.push_back(token);
-        setRow(row, join(tokens));
+        std::vector<std::string> mine;
+        if (g_capture.append)
+            mine = deviceTokens(g_mapping.device, row.value);
+        if (std::none_of(mine.begin(), mine.end(), [&token](const std::string &t) { return sameToken(t, token); }))
+            mine.push_back(token);
+        setDeviceTokens(g_mapping.device, row, mine);
     }
     g_capture.active = false;
+}
+
+// The bindings of a new controls.ini, written aside and read once; false when it could not be
+bool readDefaults()
+{
+    if (!g_defaultsRead)
+    {
+        g_defaultsRead = true;
+        std::error_code error;
+        std::filesystem::path temp = std::filesystem::temp_directory_path(error) / "linuxloader-default-controls.ini";
+        // iniSave, under it, returns 1 on success and -1 on failure
+        if (error || createDefaultControlsIni(temp.string().c_str()) < 0)
+            return false;
+        IniConfig *defaults = iniLoad(temp.string().c_str());
+        if (defaults)
+        {
+            for (int s = 0; s < defaults->numSections; s++)
+                for (int i = 0; i < defaults->sections[s].numPairs; i++)
+                    if (defaults->sections[s].pairs[i].value)
+                        g_defaults[defaults->sections[s].name][defaults->sections[s].pairs[i].key] = defaults->sections[s].pairs[i].value;
+            iniFree(defaults);
+        }
+        std::filesystem::remove(temp, error);
+    }
+    return !g_defaults.empty();
+}
+
+// The device's inputs of an action as a new controls.ini has them
+std::vector<std::string> defaultTokens(const Device &device, const std::string &section, const std::string &key)
+{
+    if (!readDefaults())
+        return {};
+    auto inSection = g_defaults.find(section);
+    if (inSection == g_defaults.end())
+        return {};
+    auto value = inSection->second.find(key);
+    return value == inSection->second.end() ? std::vector<std::string>() : deviceTokens(device, value->second);
 }
 
 // The device's bindings back to the defaults of a new controls.ini, in the sections given
 void resetDevice(const Device &device, const std::vector<std::string> &sections)
 {
-    std::error_code error;
-    std::filesystem::path temp = std::filesystem::temp_directory_path(error) / "linuxloader-default-controls.ini";
-    // iniSave, under it, returns 1 on success and -1 on failure
-    if (error || createDefaultControlsIni(temp.string().c_str()) < 0)
+    if (!readDefaults())
         return;
-    IniConfig *defaults = iniLoad(temp.string().c_str());
-    if (defaults)
-    {
-        for (const std::string &section : sections)
-        {
-            for (Row &row : g_rows[section])
-            {
-                const char *value = iniGetValue(defaults, section.c_str(), row.key.c_str());
-                std::vector<std::string> tokens = otherTokens(device, row.value);
-                for (const std::string &token : deviceTokens(device, value ? value : ""))
-                    tokens.push_back(token);
-                setRow(row, join(tokens));
-            }
-        }
-        iniFree(defaults);
-    }
-    std::filesystem::remove(temp, error);
+    for (const std::string &section : sections)
+        for (Row &row : g_rows[section])
+            setDeviceTokens(device, row, defaultTokens(device, section, row.key));
 }
 
 // sm2-emu's centre bar: the axis around its middle, the dead zone shaded
@@ -646,7 +740,7 @@ int defaultSection(bool inGame)
 
 const char *sectionLabel(int section)
 {
-    static const char *labels[kNumSections] = {"All games", "Driving", "Buttons", "Flying", "Shooting", "Mahjong"};
+    static const char *labels[kNumSections] = {N_("All games"), N_("Driving"), N_("Buttons"), N_("Flying"), N_("Shooting"), N_("Mahjong")};
     return tr(labels[std::clamp(section, 0, kNumSections - 1)]);
 }
 
@@ -709,9 +803,7 @@ void drawBindings(const std::string &section, int sectionIndex)
         const std::vector<std::string> tokens = deviceTokens(device, row.value);
         ImGui::TableSetColumnIndex(1);
         ImGui::AlignTextToFramePadding();
-        std::string text;
-        for (const std::string &token : tokens)
-            text += (text.empty() ? "" : ", ") + describe(token);
+        const std::string text = describeAll(tokens);
         if (text.empty())
             ImGui::TextDisabled("-");
         else
@@ -721,11 +813,12 @@ void drawBindings(const std::string &section, int sectionIndex)
 
         ImGui::TableSetColumnIndex(2);
         Sint16 raw = 0;
-        if (isAnalog(name) && axisOf(tokens, &raw))
+        std::string axis;
+        if (isAnalog(name) && axisOf(tokens, &raw, &axis))
         {
             ImGui::SetNextItemWidth(-FLT_MIN);
-            if (name == "Gas" || name == "Brake" || name == "Throttle") // a pedal: from its rest at one end
-                ImGui::ProgressBar(((float)raw + 32768.0f) / 65535.0f, ImVec2(-FLT_MIN, ImGui::GetFrameHeight() * 0.6f), "");
+            if (name == "Gas" || name == "Brake" || name == "Throttle") // a pedal: 0 % released, as its input reads it
+                ImGui::ProgressBar(pedalLevel(axis, raw), ImVec2(-FLT_MIN, ImGui::GetFrameHeight() * 0.6f), "");
             else
             {
                 const Row *dz = configRow(name + "_DeadZone");
@@ -740,12 +833,30 @@ void drawBindings(const std::string &section, int sectionIndex)
             pressDot(on);
         }
 
+        // "Map" replaces the device's inputs of the action, "Add" adds one (nothing to add to without one: "Map"),
+        // "Unmap" removes them, "Default" puts back those of a new controls.ini (greyed when they are)
         ImGui::TableSetColumnIndex(3);
         if (ImGui::Button(tr("Map")))
-            startCapture(section, i);
+            startCapture(section, i, false);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(tokens.empty());
+        if (ImGui::Button(tr("Add")))
+            startCapture(section, i, true);
+        ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button(tr("Unmap")))
-            setRow(row, join(otherTokens(device, row.value)));
+            setDeviceTokens(device, row, {});
+        ImGui::SameLine();
+        const std::vector<std::string> defaults = defaultTokens(device, section, row.key);
+        ImGui::BeginDisabled(!readDefaults() || sameTokens(tokens, defaults));
+        if (ImGui::Button(tr("Default")))
+            setDeviceTokens(device, row, defaults);
+        ImGui::EndDisabled();
+        if (readDefaults() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        {
+            const std::string shown = describeAll(defaults);
+            ImGui::SetTooltip(tr("Default: %s"), shown.empty() ? "-" : shown.c_str());
+        }
         ImGui::PopID();
     }
     if (tableOpen)
@@ -854,6 +965,13 @@ void drawOptions()
             int value = atoi(row.value.c_str());
             if (ImGui::SliderInt(shown.c_str(), &value, 0, 16000))
                 setRow(row, std::to_string(value));
+            if (row.key.size() >= 14 && row.key.compare(row.key.size() - 14, 14, "Steer_DeadZone") == 0)
+            {
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextDisabled("%s", tr("Some games need a small value here, not 0: at 0, OutRun 2 SP SDX stops at "
+                                             "start-up with a drive board error (Original point error)."));
+                ImGui::PopTextWrapPos();
+            }
         }
         else if (isToggle)
         {
@@ -879,6 +997,99 @@ void drawOptions()
         }
     }
 }
+
+// The device the forces go to: Automatic (the first controller's) or a force feedback device by its name, which
+// FFB_DEVICE keeps. In game the effects move to it at once.
+void drawFfbDevice(bool inGame)
+{
+    EmulatorConfig *cfg = getConfig();
+    const bool automatic = sdlFfbAutomatic(cfg->ffbDevice);
+    if (ImGui::BeginCombo(tr("Device"), automatic ? tr("Automatic") : cfg->ffbDevice))
+    {
+        static char names[16][FFB_DEVICE_NAME];
+        const int count = sdlFfbDevices(names, IM_ARRAYSIZE(names));
+        std::string chosen;
+        if (ImGui::Selectable(tr("Automatic"), automatic))
+            chosen = "AUTO";
+        bool listed = automatic;
+        for (int i = 0; i < count; i++)
+        {
+            const bool selected = !automatic && sdlFfbNameMatches(names[i], cfg->ffbDevice);
+            listed = listed || selected;
+            ImGui::PushID(i);
+            if (ImGui::Selectable(names[i], selected))
+                chosen = names[i];
+            ImGui::PopID();
+        }
+        if (!listed)
+            ImGui::Selectable((std::string(cfg->ffbDevice) + tr(" (not connected)")).c_str(), true, ImGuiSelectableFlags_Disabled);
+        ImGui::EndCombo();
+        if (!chosen.empty())
+        {
+            snprintf(cfg->ffbDevice, sizeof(cfg->ffbDevice), "%s", chosen.c_str());
+            sdlFfbSelect(cfg->ffbDevice);
+        }
+    }
+    if (inGame)
+    {
+        const char *current = sdlFfbCurrentDevice();
+        ImGui::TextDisabled(tr("Forces sent to: %s"), current ? current : tr("no device"));
+    }
+}
+
+// What the game gets: each input the game reads, as its board gives it now (a switch pressed or not, a channel's
+// count, a player's coins), to check a binding from the device to the game. The players are named when there are two
+void drawGameInputs()
+{
+    struct Input
+    {
+        int player;
+        std::string name;
+        GameInputKind kind;
+        int value;
+    };
+    std::vector<Input> inputs;
+    sdlInputGameInputs(
+        [](int player, const char *name, GameInputKind kind, int value, void *context) {
+            static_cast<std::vector<Input> *>(context)->push_back({player, name, kind, value});
+        },
+        &inputs);
+    if (inputs.empty())
+        ImGui::TextDisabled("-");
+    if (inputs.empty() || !ImGui::BeginTable("##gameinputs", 2, ImGuiTableFlags_SizingStretchProp))
+        return;
+    const bool twoPlayers = std::any_of(inputs.begin(), inputs.end(), [](const Input &input) { return input.player == PLAYER_2; });
+    const int analogueMax = getJVSIO()->analogueMax > 0 ? getJVSIO()->analogueMax : 1;
+    ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthStretch, 0.4f);
+    ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+    for (const Input &input : inputs)
+    {
+        ImGui::PushID((std::to_string(input.player) + input.name).c_str());
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        if (twoPlayers && input.player != SYSTEM)
+            ImGui::Text("%s (%s)", actionLabel(input.name), format(tr("Player %d"), input.player).c_str());
+        else
+            ImGui::TextUnformatted(actionLabel(input.name));
+        ImGui::TableSetColumnIndex(1);
+        ImGui::AlignTextToFramePadding();
+        if (input.kind == GAME_INPUT_ANALOGUE)
+        {
+            char count[16];
+            snprintf(count, sizeof(count), "%d", input.value);
+            ImGui::ProgressBar(std::clamp((float)input.value / (float)analogueMax, 0.0f, 1.0f), ImVec2(-FLT_MIN, 0.0f), count);
+        }
+        else if (input.kind == GAME_INPUT_COIN)
+            ImGui::Text("%d", input.value);
+        else if (input.value)
+            ImGui::TextUnformatted(tr("pressed"));
+        else
+            ImGui::TextDisabled("-");
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+}
 } // namespace
 
 void setControlsFile(const std::string &path)
@@ -890,8 +1101,9 @@ void setControlsFile(const std::string &path)
     }
 }
 
-void drawControlsTab(bool inGame)
+void drawControlsTab(bool inGame, const std::string &configFile)
 {
+    static std::string buttonsSaved; // where the buttons' box wrote its choice
     if (!g_loaded)
         load();
     if (g_section < 0)
@@ -911,7 +1123,7 @@ void drawControlsTab(bool inGame)
             ImGui::TableNextRow();
             ImGui::TableSetColumnIndex(0);
             ImGui::AlignTextToFramePadding();
-            const bool haptic = (device.kind == GAMEPAD || device.kind == JOYSTICK) && device.index == 0 && sdlJoysticks.haptics[0];
+            const bool haptic = (device.kind == GAMEPAD || device.kind == JOYSTICK) && device.index == sdlFfbJoystick();
             ImGui::Text("%s%s", device.name.c_str(), haptic ? tr(" (force feedback)") : "");
             ImGui::TableSetColumnIndex(1);
             ImGui::AlignTextToFramePadding();
@@ -929,8 +1141,37 @@ void drawControlsTab(bool inGame)
     if (!sdlJoysticks.controllers[0] && !sdlJoysticks.joysticks[0])
         ImGui::TextDisabled("%s", tr("No controller connected."));
 
+    // Only the page's numbers change: written at once to the settings file read, like windowsloader's
     EmulatorConfig *cfg = getConfig();
+    bool fromOne = cfg->buttonsFromOne != 0;
+    if (ImGui::Checkbox(tr("Number the buttons from 1 (as Windows and vJoy do)"), &fromOne))
+    {
+        cfg->buttonsFromOne = fromOne;
+        const char *value = fromOne ? "true" : "false";
+        char message[1200];
+        if (settingsUpdate(configFile, {{"Input", "BUTTONS_FROM_ONE", value}}))
+            snprintf(message, sizeof(message), tr("[Input] BUTTONS_FROM_ONE = %s, saved to %s"), value, configFile.c_str());
+        else
+            snprintf(message, sizeof(message), tr("Cannot write %s"), configFile.c_str());
+        buttonsSaved = message;
+    }
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", tr("controls.ini keeps SDL's numbers, which start at 0: \"Button 1\" is JOY0_BUTTON_0 there."));
+    if (!buttonsSaved.empty())
+    {
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextDisabled("%s", buttonsSaved.c_str());
+        ImGui::PopTextWrapPos();
+    }
+
+    if (inGame)
+    {
+        header(tr("What the game gets"));
+        drawGameInputs();
+    }
+
     header(tr("Force feedback"));
+    drawFfbDevice(inGame);
     ImGui::SliderInt(tr("Strength"), &cfg->ffbStrength, 0, 300, "%d %%");
     bool invert = cfg->ffbInvert != 0;
     if (ImGui::Checkbox(tr("Invert the direction"), &invert))
@@ -940,7 +1181,8 @@ void drawControlsTab(bool inGame)
                                  "games ask for about a quarter to a half of it."));
     ImGui::TextDisabled("%s", tr("Check it if the wheel pulls away from the centre or turns the wrong way in a collision."));
     if (!inGame)
-        ImGui::TextDisabled("%s", tr("The wheel's force feedback starts with the game, on the first controller."));
+        ImGui::TextDisabled("%s", tr("The force feedback starts with the game, on the chosen device or else the first "
+                                     "controller's."));
     ImGui::PopTextWrapPos();
 
     header(tr("Dead zones and options"));
@@ -972,7 +1214,7 @@ bool controlsCaptureEvent(const SDL_Event *event)
         case SDL_EVENT_KEY_DOWN:
             if (device.kind != KEYBOARD || event->key.repeat)
                 return true;
-            snprintf(token, sizeof(token), "KEY_%s", SDL_GetScancodeName(event->key.scancode));
+            snprintf(token, sizeof(token), "KEY_%s", scancodeToKeyName(event->key.scancode)); // KP_PLUS, not "Keypad +"
             break;
         case SDL_EVENT_KEY_UP:
             return true;
@@ -1017,11 +1259,15 @@ bool controlsCaptureEvent(const SDL_Event *event)
             int index = getControllerID(event->gaxis.which);
             if (device.kind != GAMEPAD || index != device.index || event->gaxis.axis >= SDL_GAMEPAD_AXIS_COUNT)
                 return true;
-            int delta = (int)event->gaxis.value - g_capture.padAxes[index][event->gaxis.axis];
+            int rest = g_capture.padAxes[index][event->gaxis.axis];
+            int delta = (int)event->gaxis.value - rest;
             if (std::abs(delta) < 16000)
                 return true;
+            // A trigger rests at 0 and reads 0 to 1 as it is; a stick axis taken for a pedal rests in the middle
+            bool trigger = event->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || event->gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER;
+            const char *pedal = !analog || trigger || rest > 16000 ? "" : pedalSuffix(genericName(rows[g_capture.row].key, &player), rest, delta);
             snprintf(token, sizeof(token), "GC%d_AXIS_%s%s", index, SDL_GetGamepadStringForAxis((SDL_GamepadAxis)event->gaxis.axis),
-                     analog ? "" : (delta > 0 ? "_POSITIVE" : "_NEGATIVE"));
+                     analog ? pedal : (delta > 0 ? "_POSITIVE" : "_NEGATIVE"));
             break;
         }
         case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
@@ -1037,10 +1283,12 @@ bool controlsCaptureEvent(const SDL_Event *event)
             int index = getJoystickID(event->jaxis.which);
             if (device.kind != JOYSTICK || index != device.index || getControllerID(event->jaxis.which) >= 0 || event->jaxis.axis >= MAX_JOY_AXES)
                 return true;
-            int delta = (int)event->jaxis.value - g_capture.joyAxes[index][event->jaxis.axis];
+            int rest = g_capture.joyAxes[index][event->jaxis.axis];
+            int delta = (int)event->jaxis.value - rest;
             if (std::abs(delta) < 16000)
                 return true;
-            snprintf(token, sizeof(token), "JOY%d_AXIS_%d%s", index, event->jaxis.axis, analog ? "" : (delta > 0 ? "_POSITIVE" : "_NEGATIVE"));
+            snprintf(token, sizeof(token), "JOY%d_AXIS_%d%s", index, event->jaxis.axis,
+                     analog ? pedalSuffix(genericName(rows[g_capture.row].key, &player), rest, delta) : (delta > 0 ? "_POSITIVE" : "_NEGATIVE"));
             break;
         }
         case SDL_EVENT_JOYSTICK_HAT_MOTION:

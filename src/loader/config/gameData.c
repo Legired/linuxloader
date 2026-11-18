@@ -50,6 +50,7 @@ static const GameData gameData[] = {
     {DEAD_HEAT_US, "Dead Heat", "deadheat", "US DRIVE", "ES1", "2011", "1360x768", WORKING, SEGA_TYPE_3, DRIVING, 1360, 768, GROUP_DEAD_HEAT, 0, 0, 0, 0, 0, 0, YELLOW},
     {GAELCO_TUNING_RACE, "Gaelco Championship Tuning Race", "gaelcotuning", "", "GAELCO", "2005", "720x540", WORKING, SEGA_TYPE_3, DRIVING, 720, 540, GROUP_GAELCO, 0, 0, 0, 0, 0, 0, YELLOW},
     {RING_RIDERS, "Ring Riders", "ringriders", "", "GAELCO", "2004", "640x480", WORKING, SEGA_TYPE_3, DRIVING, 640, 480, GROUP_GAELCO, 0, 0, 0, 0, 0, 0, YELLOW},
+    {CRUISN_BLAST, "Cruis'n Blast", "cruisnblast", "1.25", "RAW THRILLS", "2017", "1360x768", WORKING, SEGA_TYPE_3, DRIVING, 1360, 768, -1, 0, 0, 0, 0, 0, 0, YELLOW},
     {TOKYO_COP, "Tokyo Cop", "tokyocop", "", "GAELCO", "2003", "640x480", WORKING, SEGA_TYPE_3, DRIVING, 640, 480, GROUP_GAELCO, 0, 0, 0, 0, 0, 0, YELLOW},
     {DEAD_HEAT_RIDERS, "Dead Heat Riders", "deadheatriders", "DH RIDERS", "N2", "2013", "1360x768", WORKING, SEGA_TYPE_3, DRIVING, 1360, 768, GROUP_DEAD_HEAT, 0, 0, 0, 0, 0, 0, YELLOW},
     {MAXIMUM_HEAT_3D, "Maximum Heat 3D", "maxheat3d", "US DRIVE", "ES1", "2011", "1360x768", WORKING, SEGA_TYPE_3, DRIVING, 1360, 768, GROUP_DEAD_HEAT, 0, 0, 0, 0, 0, 0, YELLOW},
@@ -105,4 +106,60 @@ const GameData *getGameData(uint32_t elf_crc)
         }
     }
     return NULL;
+}
+
+size_t gameDataCount(void)
+{
+    return sizeof(gameData) / sizeof(gameData[0]);
+}
+
+const GameData *gameDataAt(size_t index)
+{
+    return index < gameDataCount() ? &gameData[index] : NULL;
+}
+
+// The servo board: emulated (hardware/lindbergh/driveBoard.c) or Initial D's feedback board (patching/patch.c)
+int gameDataHasServoBoard(const GameData *game)
+{
+    int group = game->gameGroup;
+    return game->emulateDriveboard || group == GROUP_OUTRUN || group == GROUP_OUTRUN_TEST || group == GROUP_HUMMER ||
+           group == GROUP_ID4_EXP || group == GROUP_ID4_JAP || group == GROUP_ID5 || game->crc32 == SEGA_RACE_TV_SBPF ||
+           game->crc32 == R_TUNED_SBQW;
+}
+
+// Force feedback the loader gives a wheel: the servo board's, the Kickback board's of the Namco games (but Nirin's
+// motorbike, hardware/namco/deadHeatIo.c), the motor outputs of the Gaelco boards (hardware/gaelco/gaelcoIo.c)
+int gameDataHasFfb(const GameData *game)
+{
+    if (game->gameGroup == GROUP_DEAD_HEAT)
+        return game->crc32 != NIRIN;
+    if (game->gameGroup == GROUP_GAELCO)
+        return 1;
+    return gameDataHasServoBoard(game);
+}
+
+// A link between cabinets the loader sets up from [Network]: ID_IP_SEAT_1 and 2 (Initial D 4 Export, Initial D 5
+// Export 2.0), OR2_IPADDRESS (OutRun 2), IP_CAB1 to 4 (Harley, Hummer, R-Tuned), 2SPICY_IP_CAB1 and 2, SRTV_IPADDRESS
+int gameDataHasLink(const GameData *game)
+{
+    switch (game->crc32)
+    {
+        case INITIALD_4_EXP_SBNK_REVB:
+        case INITIALD_4_EXP_SBNK_REVC:
+        case INITIALD_4_EXP_SBNK_REVD:
+        case INITIALD_5_EXP20_SBTS:
+        case INITIALD_5_EXP20_SBTS_REVA:
+        case HARLEY_DAVIDSON_SBRG:
+        case R_TUNED_SBQW:
+        case SEGA_RACE_TV_SBPF:
+        case TOO_SPICY_SBMV:
+            return 1;
+        default:
+            // Namco's Dead Heat engine (Dead Heat, Maximum Heat 3D, Dead Heat Riders, Maximum Tune 3 and 3DX+): its
+            // multicast group between cabinets, or between the copies on one PC. Not Nirin, its link not working yet.
+            // Gaelco's: Tuning Race's and Ring Riders' broadcasts (their data read by SIGIO), Tokyo Cop's TCP, set in
+            // their test menus (Ring Riders by itself)
+            return game->gameGroup == GROUP_OUTRUN || game->gameGroup == GROUP_HUMMER ||
+                   (game->gameGroup == GROUP_DEAD_HEAT && game->crc32 != NIRIN) || game->gameGroup == GROUP_GAELCO;
+    }
 }

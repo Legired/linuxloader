@@ -30,7 +30,7 @@ extern char envpath[100];
  * Hook for the only function provided by kswapapi.so
  * @param p No idea this gets discarded
  */
-int sharedKswap_collect(void *p)
+int sharedKswap_collect(int pages)
 {
     return 0;
 }
@@ -58,6 +58,10 @@ char *sharedStrncpy(char *dest, const char *src, size_t n)
                 return _strncpy(dest, "../../data/compiledmesa", n);
             break;
     }
+    if (gGrp == GROUP_VF5 && getConfig()->enableNetworkPatches)
+        if (strcmp(src, "eth0") == 0)
+            return _strncpy(dest, getConfig()->nicName, 16);
+
     return _strncpy(dest, src, n);
 }
 
@@ -144,7 +148,6 @@ int sharedUnsetenv(const char *name)
     return _putenv_s(name, "");
 #endif
 }
-
 
 struct tm *sharedLocaltime_R(const time_t *timep, struct tm *result)
 {
@@ -273,9 +276,9 @@ unsigned int alarm(unsigned int seconds)
     return seconds; // approximate — alarm() returns previous timer's remaining
 }
 
-int kswap_collect(void *p)
+int kswap_collect(int pages)
 {
-    return sharedKswap_collect(p);
+    return sharedKswap_collect(pages);
 }
 
 static int (*_system)(const char *command) = NULL;

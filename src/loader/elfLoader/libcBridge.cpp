@@ -8,6 +8,7 @@
 #include "gccBridge.hpp"
 #include "symbolResolver.hpp"
 #include "elfCall.h"
+#include "../hardware/namco/v4l2Camera.h"
 #include <csignal>
 #ifdef _MSC_VER
 #include <intrin.h> // _ReturnAddress
@@ -20,6 +21,7 @@
 #include <string>
 #include <mutex>
 #include <vector>
+#include <locale.h>
 #include <setjmp.h>
 #include <process.h>
 #include <sys/time.h>
@@ -49,6 +51,7 @@ extern "C"
 }
 
 int segabootExitCode(int status); // mainW.cpp
+static void sigioThreadStart(void);   // the loader's thread of SIGIO, below
 
 namespace LibcBridge
 {
@@ -170,13 +173,6 @@ namespace LibcBridge
         return "2.3.6";
     }
 
-    // The offset is 64-bit: the files mapped are small
-    static void *bridgeMmap64(void *addr, size_t length, int prot, int flags, int fd, uint32_t offsetLow, uint32_t offsetHigh)
-    {
-        (void)offsetHigh;
-        return bridgeMmap(addr, length, prot, flags, fd, (off_t)offsetLow);
-    }
-
     // i386's va_list is a pointer to the arguments, on both sides
     static int bridgeVfscanf(FILE *stream, const char *format, va_list args)
     {
@@ -261,6 +257,7 @@ namespace LibcBridge
         MAP("gmtime_r", bridgeGmtime_R);
         MAP("strftime", bridgeStrftime);
         MAP("ftime", bridgeFtime);
+        MAP("difftime", bridgeDifftime);
 
         // abort/exit
         MAP("abort", bridgeAbort);
@@ -290,6 +287,11 @@ namespace LibcBridge
         MAP("__wctype_l", bridgeWctypeL);
         MAP("__iswctype_l", bridgeIswctypeL);
         MAP("mbsrtowcs", bridgeMbsrtowcs);
+
+        MAP("__isinf", bridgeIsinf);
+        MAP("__isinff", bridgeIsinff);
+        MAP("__isnan", bridgeIsnan);
+        MAP("__isnanf", bridgeIsnanf);
 
         // gettext
         MAP("gettext", bridgeGettext);
@@ -346,10 +348,11 @@ namespace LibcBridge
         MAP("openlog", bridgeOpenlog);
         MAP("closelog", bridgeCloselog);
 
-        MAP("rand", rand);
-        MAP("random", rand);
+        MAP("rand", bridgeRandom);
+        MAP("random", bridgeRandom);
         MAP("rand_r", bridgeRand_r);
         MAP("srand", srand);
+        MAP("srandom", srand);
         MAP("signal", bridgeSignal);
         MAP("raise", bridgeRaise);
         MAP("sigfillset", bridgeSigfillset);
@@ -366,14 +369,9 @@ namespace LibcBridge
         MAP("umount", bridgeStubSuccess);
         MAP("mtrace", bridgeStubSuccess);
         MAP("muntrace", bridgeStubSuccess);
-#ifdef _MSC_VER
-        // The CRT calls the game's comparator: through a host one that realigns the stack
+        // The C library calls the game's comparator: through a host one that realigns the stack
         MAP("qsort", bridgeQsort);
         MAP("bsearch", bridgeBsearch);
-#else
-        MAP("qsort", qsort);
-        MAP("bsearch", bsearch);
-#endif
         MAP("poll", bridgePoll);
         MAP("realpath", bridgeRealpath);
         MAP("popen", bridgePopen);
@@ -396,8 +394,8 @@ namespace LibcBridge
         // Memory
         MAP("getpagesize", bridgeGetpagesize);
         MAP("mmap", bridgeMmap);
-        MAP("munmap", bridgeMunmap);
         MAP("mmap64", bridgeMmap64);
+        MAP("munmap", bridgeMunmap);
         MAP("sbrk", bridgeSbrk);
         MAP("mlock", bridgeStubSuccess);
         MAP("munlock", bridgeStubSuccess);
@@ -414,6 +412,11 @@ namespace LibcBridge
         MAP("dl_iterate_phdr", bridgeDlIteratePhdr);
 
         MAP("kswap_collect", sharedKswap_collect);
+
+        MAP("glob64", bridgeGlob);
+        MAP("glob", bridgeGlob);
+        MAP("globfree64", bridgeGlobfree);
+        MAP("globfree", bridgeGlobfree);
         MAP("bzero", bridgeBzero);
 
         // Wide char string functions
@@ -568,6 +571,7 @@ namespace LibcBridge
 
     void bridgeAbort()
     {
+        MemoryManager::logAddressSpace(); // an abort is often a bad_alloc
 #ifdef _MSC_VER
         void *caller = _ReturnAddress();
 #else
@@ -623,19 +627,21 @@ namespace LibcBridge
         MemoryManager::customFree(thrown_exception);
     }
 
-    // The C library's locale as a Linux program sees it: Linux's category numbers (LC_CTYPE 0 to LC_MESSAGES 5, LC_ALL
-    // 6, which Windows' setlocale refuses: Dead Heat Riders' libstdc++ then took strlen of NULL reading a float), the
-    // names it sets answered back. The process's own stays "C": "" would bring the user's, a decimal comma in France,
-    // to every number the loader and the game read or print
+    // The C library's locale as a Linux program sees it: Linux's category numbers (LC_CTYPE 0 to LC_IDENTIFICATION
+    // 12, LC_ALL 6, which Windows' setlocale refuses: Dead Heat Riders' libstdc++ then took strlen of NULL reading a
+    // float), the names it sets answered back, never NULL (std::__convert_to_v strdups the answer unchecked). The
+    // process's own stays "C": "" would bring the user's, a decimal comma in France, to every number the loader and
+    // the game read or print
     char *bridgeSetlocale(int category, const char *locale)
     {
-        static char names[7][64] = {"C", "C", "C", "C", "C", "C", "C"};
-        if (category < 0 || category > 6)
-            return NULL;
+        static char names[13][64] = {"C", "C", "C", "C", "C", "C", "C", "C", "C", "C", "C", "C", "C"};
+        static char cLocale[] = "C";
+        if (category < 0 || category > 12)
+            return cLocale;
         if (locale)
         {
             const char *name = locale[0] ? locale : "C"; // "": the environment's, the C locale here
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 13; i++)
                 if (i == category || category == 6)
                     snprintf(names[i], sizeof(names[i]), "%s", name);
         }
@@ -774,6 +780,11 @@ namespace LibcBridge
     }
 
     int bridgeIsinf(double x)
+    {
+        return std::isinf(x) ? 1 : 0;
+    }
+
+    int bridgeIsinff(float x)
     {
         return std::isinf(x) ? 1 : 0;
     }
@@ -1056,6 +1067,7 @@ namespace LibcBridge
     int32_t bridgeTime(int32_t *tloc)
     {
         log_trace("Intercepted time");
+        sharedSigioPoll();
         time_t t = time(NULL);
         if (tloc)
         {
@@ -1075,6 +1087,7 @@ namespace LibcBridge
     int bridgeGettimeofday(struct timeval *tv, void *tz)
     {
         log_trace("Intercepted gettimeofday");
+        sharedSigioPoll();
         if (tv)
         {
             FILETIME ft;
@@ -1111,6 +1124,7 @@ namespace LibcBridge
     int bridgeUsleep(uint32_t microseconds)
     {
         log_trace("Intercepted usleep");
+        sharedSigioPoll();
         Sleep(microseconds / 1000);
         return 0;
     }
@@ -1124,6 +1138,7 @@ namespace LibcBridge
 
     int bridgeNanosleep(const struct timespec *req, struct timespec *rem)
     {
+        sharedSigioPoll();
         long long duration_ns = (long long)req->tv_sec * 1000000000LL + req->tv_nsec;
         if (duration_ns <= 0)
             return 0;
@@ -1196,6 +1211,7 @@ namespace LibcBridge
     int bridgeClockGettime(int clk_id, struct timespec *tp)
     {
         log_trace("Intercepted clock_gettime");
+        sharedSigioPoll();
         if (clk_id == CLOCK_REALTIME)
         {
             FILETIME ft;
@@ -1207,6 +1223,21 @@ namespace LibcBridge
             tp->tv_nsec = (long)(t % 1000000) * 1000;
             return 0;
         }
+        // CLOCK_MONOTONIC, its _RAW and _COARSE, CLOCK_BOOTTIME and the CPU times: the performance counter, from the
+        // PC's start (FMOD times its mixer with CLOCK_MONOTONIC)
+        if (clk_id >= 1 && clk_id <= 7 && tp)
+        {
+            static LARGE_INTEGER frequency = {};
+            if (!frequency.QuadPart)
+                QueryPerformanceFrequency(&frequency);
+            LARGE_INTEGER now;
+            QueryPerformanceCounter(&now);
+            int32_t *linux = (int32_t *)tp; // i386: two 32-bit fields
+            linux[0] = (int32_t)(now.QuadPart / frequency.QuadPart);
+            linux[1] = (int32_t)((now.QuadPart % frequency.QuadPart) * 1000000000LL / frequency.QuadPart);
+            return 0;
+        }
+        errno = EINVAL;
         return -1;
     }
 
@@ -1237,10 +1268,198 @@ namespace LibcBridge
         return nullptr;
     }
 
+    static int lcIsoYearP(int y)
+    {
+        int p = (y + y / 4 - y / 100 + y / 400) % 7;
+        return p < 0 ? p + 7 : p;
+    }
+
+    static int lcIsoWeeksInYear(int y)
+    {
+        return (lcIsoYearP(y) == 4 || lcIsoYearP(y - 1) == 3) ? 53 : 52;
+    }
+
+    // ISO 8601 week-based year; *week receives the week number, 1..53.
+    static int lcIsoWeekYear(const struct tm *timeptr, int *week)
+    {
+        int year = timeptr->tm_year + 1900;
+        int yday = timeptr->tm_yday + 1;         // 1-based
+        int wday = (timeptr->tm_wday + 6) % 7;   // Monday == 0
+        int w = (yday - wday + 9) / 7;
+
+        if (w < 1)
+        {
+            year--;
+            w = lcIsoWeeksInYear(year);
+        }
+        else if (w > lcIsoWeeksInYear(year))
+        {
+            year++;
+            w = 1;
+        }
+
+        *week = w;
+        return year;
+    }
+
+    // msvcrt's strftime is C89-only and fails the whole conversion on any other
+    // specifier, so rewrite glibc's extras first. False only if `out` is too small.
+    static bool translateStrftimeFormat(const char *format, const struct tm *timeptr, char *out, size_t outSize)
+    {
+        static const char msvcrtSpecifiers[] = "aAbBcdHIjmMpSUwWxXyYzZ%";
+        size_t o = 0;
+
+        auto emit = [&](const char *text) -> bool {
+            while (*text)
+            {
+                if (o + 1 >= outSize)
+                    return false;
+                out[o++] = *text++;
+            }
+            return true;
+        };
+
+        for (const char *p = format; *p != '\0'; ++p)
+        {
+            if (*p != '%')
+            {
+                if (o + 1 >= outSize)
+                    return false;
+                out[o++] = *p;
+                continue;
+            }
+
+            ++p;
+            // %E/%O alternate forms: no msvcrt locale differs, so use the base
+            // specifier.
+            if (*p == 'E' || *p == 'O')
+                ++p;
+            if (*p == '\0')
+                break;
+
+            if (strchr(msvcrtSpecifiers, *p) != nullptr)
+            {
+                if (o + 2 >= outSize)
+                    return false;
+                out[o++] = '%';
+                out[o++] = *p;
+                continue;
+            }
+
+            char scratch[32];
+            const char *sub = nullptr;
+            switch (*p)
+            {
+            case 'C':
+                snprintf(scratch, sizeof scratch, "%02d", (timeptr->tm_year + 1900) / 100);
+                sub = scratch;
+                break;
+            case 'D':
+                sub = "%m/%d/%y";
+                break;
+            case 'e':
+                snprintf(scratch, sizeof scratch, "%2d", timeptr->tm_mday);
+                sub = scratch;
+                break;
+            case 'F':
+                sub = "%Y-%m-%d";
+                break;
+            case 'h':
+                sub = "%b";
+                break;
+            case 'k':
+                snprintf(scratch, sizeof scratch, "%2d", timeptr->tm_hour);
+                sub = scratch;
+                break;
+            case 'l':
+            {
+                int hour12 = timeptr->tm_hour % 12;
+                if (hour12 == 0)
+                    hour12 = 12;
+                snprintf(scratch, sizeof scratch, "%2d", hour12);
+                sub = scratch;
+                break;
+            }
+            case 'n':
+                sub = "\n";
+                break;
+            case 'P':
+                sub = (timeptr->tm_hour < 12) ? "am" : "pm";
+                break;
+            case 'r':
+                sub = "%I:%M:%S %p";
+                break;
+            case 'R':
+                sub = "%H:%M";
+                break;
+            case 's':
+            {
+                struct tm copy = *timeptr;
+                copy.tm_isdst = -1;
+                snprintf(scratch, sizeof scratch, "%lld", (long long)mktime(&copy));
+                sub = scratch;
+                break;
+            }
+            case 't':
+                sub = "\t";
+                break;
+            case 'T':
+                sub = "%H:%M:%S";
+                break;
+            case 'u':
+                snprintf(scratch, sizeof scratch, "%d", timeptr->tm_wday == 0 ? 7 : timeptr->tm_wday);
+                sub = scratch;
+                break;
+            case 'G':
+            {
+                int week;
+                snprintf(scratch, sizeof scratch, "%d", lcIsoWeekYear(timeptr, &week));
+                sub = scratch;
+                break;
+            }
+            case 'g':
+            {
+                int week;
+                snprintf(scratch, sizeof scratch, "%02d", lcIsoWeekYear(timeptr, &week) % 100);
+                sub = scratch;
+                break;
+            }
+            case 'V':
+            {
+                int week;
+                lcIsoWeekYear(timeptr, &week);
+                snprintf(scratch, sizeof scratch, "%02d", week);
+                sub = scratch;
+                break;
+            }
+            default:
+                // Unknown to both libcs: drop it rather than lose the whole format.
+                log_warn("strftime: dropping unsupported specifier %%%c", *p);
+                continue;
+            }
+
+            if (!emit(sub))
+                return false;
+        }
+
+        if (o >= outSize)
+            return false;
+        out[o] = '\0';
+        return true;
+    }
+
     size_t bridgeStrftime(char *s, size_t maxsize, const char *format, const struct tm *timeptr)
     {
         log_trace("Intercepted strftime");
-        return strftime(s, maxsize, format, timeptr);
+
+        char translated[512];
+        if (!translateStrftimeFormat(format, timeptr, translated, sizeof translated))
+        {
+            log_warn("strftime: format too long to translate, passing through: %s", format);
+            return strftime(s, maxsize, format, timeptr);
+        }
+
+        return strftime(s, maxsize, translated, timeptr);
     }
 
     void bridgeFtime(struct timeb *tp)
@@ -1249,6 +1468,11 @@ namespace LibcBridge
         ftime(tp);
     }
 
+    double bridgeDifftime(time_t time1, time_t time2)
+    {
+        log_trace("Intercepted difftime");
+        return difftime(time1, time2);
+    }
     int bridgeSysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp, size_t newlen)
     {
         log_trace("Intercepted sysctl");
@@ -1407,7 +1631,18 @@ namespace LibcBridge
             sharedEth0Set(command + 19);
             return 0;
         }
-        static const char ifconfigPl[] = "perl ./data/ifconfig.pl > ";
+        if (strncmp(command, "su -c 'ifconfig eth0 ", 21) == 0) // Nirin's, its PCB ID's address
+        {
+            sharedEth0Set(command + 21);
+            return 0;
+        }
+        // Hummer's check_ip.sh ADDRESS before its link: arping -D, 0 when no other machine has the address (the
+        // cabinet's own, set as IP_CAB<LINK ID>), 1 for a duplicate. Not run (no arping): the address taken as free,
+        // or the game stops on "Error 1303, LINK ID SETTING"
+        if (strncmp(command, "./check_ip.sh ", 14) == 0)
+            return 0;
+        // Namco's ifconfig.pl: Dead Heat's ./data/ifconfig.pl into ./save0, Maximum Tune 3's etc/ifconfig.pl into /tmp
+        static const char ifconfigPl[] = "ifconfig.pl > ";
         if (const char *redirect = strstr(command, ifconfigPl))
             return sharedNamcoIfconfig(redirect + sizeof(ifconfigPl) - 1);
 
@@ -1487,6 +1722,89 @@ namespace LibcBridge
     {
         log_info("execlp(\"%s\", \"%s\", ...)", file, arg);
         return 0;
+    }
+
+#ifndef _MSC_VER // MSVC: elfCall realigns, below
+    // msvcrt keeps Windows' 4-byte stack alignment, so qsort/bsearch/signal would
+    // enter guest callbacks misaligned. Route them through realigning trampolines.
+
+    // Per thread, saved and restored around each call, so a comparator that itself
+    // sorts or searches still finds its own comparator afterwards.
+    static thread_local int (*t_guestCompare)(const void *, const void *) = nullptr;
+
+    __attribute__((force_align_arg_pointer)) static int compareTrampoline(const void *a, const void *b)
+    {
+        return t_guestCompare(a, b);
+    }
+
+    void bridgeQsort(void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *))
+    {
+        int (*outer)(const void *, const void *) = t_guestCompare;
+        t_guestCompare = compar;
+        qsort(base, nmemb, size, compareTrampoline);
+        t_guestCompare = outer;
+    }
+
+    void *bridgeBsearch(const void *key, const void *base, size_t nmemb, size_t size, int (*compar)(const void *, const void *))
+    {
+        int (*outer)(const void *, const void *) = t_guestCompare;
+        t_guestCompare = compar;
+        void *found = bsearch(key, base, nmemb, size, compareTrampoline);
+        t_guestCompare = outer;
+        return found;
+    }
+
+    // Guest handlers by CRT signal number, plus the Linux number each was registered
+    // under, so the guest gets its own numbering back (SIGABRT is 6 vs msvcrt's 22).
+    static void (*volatile g_guestSignalHandlers[NSIG])(int);
+    static volatile int g_guestSignalNumbers[NSIG];
+
+    __attribute__((force_align_arg_pointer)) static void signalTrampoline(int crtSig)
+    {
+        if (crtSig < 0 || crtSig >= NSIG)
+            return;
+        void (*handler)(int) = g_guestSignalHandlers[crtSig];
+        if (handler != SIG_DFL && handler != SIG_IGN)
+            handler(g_guestSignalNumbers[crtSig]);
+    }
+
+    // The handler the guest should see for one the CRT reports.
+    static void (*guestVisibleHandler(int crtSig, void (*crtHandler)(int)))(int)
+    {
+        return crtHandler == signalTrampoline ? g_guestSignalHandlers[crtSig] : crtHandler;
+    }
+
+    // Installs a guest handler behind the trampoline, returning the previous handler
+    // as the guest knows it. SIG_DFL and SIG_IGN go straight to the CRT.
+    static void (*installGuestSignal(int linuxSig, int crtSig, void (*handler)(int)))(int)
+    {
+        if (handler == SIG_DFL || handler == SIG_IGN)
+        {
+            void (*prev)(int) = signal(crtSig, handler);
+            return prev == SIG_ERR ? SIG_ERR : guestVisibleHandler(crtSig, prev);
+        }
+
+        void (*prevGuest)(int) = g_guestSignalHandlers[crtSig];
+        int prevNumber = g_guestSignalNumbers[crtSig];
+
+        // Publish first, so a signal arriving mid-install finds the handler.
+        g_guestSignalNumbers[crtSig] = linuxSig;
+        g_guestSignalHandlers[crtSig] = handler;
+
+        void (*prev)(int) = signal(crtSig, signalTrampoline);
+        if (prev == SIG_ERR)
+        {
+            g_guestSignalHandlers[crtSig] = prevGuest;
+            g_guestSignalNumbers[crtSig] = prevNumber;
+            return SIG_ERR;
+        }
+        return prev == signalTrampoline ? prevGuest : prev;
+    }
+#endif
+
+    long bridgeRandom(void)
+    {
+        return (rand() << 16) ^ (rand() << 1) ^ (rand() & 1);
     }
 
     int bridgeRand_r(unsigned int *seedp)
@@ -1579,7 +1897,7 @@ namespace LibcBridge
 #ifdef _MSC_VER
         return installGameSignal(win_sig, handler);
 #else
-        return signal(win_sig, handler);
+        return installGuestSignal(signum, win_sig, handler);
 #endif
     }
 
@@ -1640,9 +1958,31 @@ namespace LibcBridge
         return 0;
     }
 
+    // The game's SIGIO handler (signal 29), called by sharedSigioPoll and the loader's thread of SIGIO: Windows has
+    // no SIGIO
+    void (*volatile sigioHandler)(int) = SIG_DFL;
+
     int bridgeSigaction(int signum, const struct linux_sigaction *act, struct linux_sigaction *oldact)
     {
         log_debug("sigaction(%d) called", signum);
+
+        if (signum == 29) // SIGIO
+        {
+            void (*previous)(int) = sigioHandler;
+            if (act)
+            {
+                sigioHandler = act->sa_handler;
+                log_info("sigaction: SIGIO handler %p, called when an O_ASYNC socket has data", (void *)act->sa_handler);
+                if (act->sa_handler != SIG_DFL && act->sa_handler != SIG_IGN)
+                    sigioThreadStart();
+            }
+            if (oldact)
+            {
+                memset(oldact, 0, sizeof(struct linux_sigaction));
+                oldact->sa_handler = previous;
+            }
+            return 0;
+        }
 
         int win_sig = -1;
         switch (signum)
@@ -1680,7 +2020,7 @@ namespace LibcBridge
 #ifdef _MSC_VER
             old_handler = installGameSignal(win_sig, act->sa_handler);
 #else
-            old_handler = signal(win_sig, act->sa_handler);
+            old_handler = installGuestSignal(signum, win_sig, act->sa_handler);
 #endif
             if (old_handler == SIG_ERR)
                 return -1;
@@ -1692,6 +2032,8 @@ namespace LibcBridge
 #ifdef _MSC_VER
             if (old_handler == hostSignalHandler)
                 old_handler = s_gameSignalHandlers[win_sig];
+#else
+            old_handler = guestVisibleHandler(win_sig, old_handler);
 #endif
         }
 
@@ -1752,7 +2094,26 @@ namespace LibcBridge
 
     void *bridgeMmap(void *addr, size_t length, int prot, int flags, int fd, off_t offset)
     {
-        log_trace("Intercepted mmap: addr=%p, len=%zu, prot=%d, flags=%d, fd=%d, offset=%ld", addr, length, prot, flags, fd, (long)offset);
+        return bridgeMmap64(addr, length, prot, flags, fd, (int64_t)offset);
+    }
+
+    // Same as mmap, with glibc's 64-bit off64_t offset (two stack slots on i386).
+    void *bridgeMmap64(void *addr, size_t length, int prot, int flags, int fd, int64_t offset)
+    {
+        log_trace("Intercepted mmap: addr=%p, len=%zu, prot=%d, flags=%d, fd=%d, offset=%lld", addr, length, prot, flags, fd,
+                  (long long)offset);
+        static int large = 0;
+        static const bool allocs = getenv("LL_ALLOCS") != NULL;
+        if (length >= (allocs ? (1u << 20) : (16u << 20)) && large < (allocs ? 100000 : 20))
+        {
+            large++;
+            log_warn("mmap of %zu MB (prot %d, flags 0x%x, fd %d), called from %p", length >> 20, prot, flags, fd,
+                     __builtin_return_address(0));
+        }
+
+        // The emulated camera's buffers (Dead Heat, Maximum Heat 3D)
+        if (v4l2CameraIs(fd))
+            return v4l2CameraMmap(length, (long)offset);
 
         if (flags & L_MAP_ANONYMOUS)
         {
@@ -1771,7 +2132,7 @@ namespace LibcBridge
         if (ret && fd >= 0)
         {
             log_info("mmap: Emulating file mapping by reading into VirtualAlloc memory (fd=%d)", fd);
-            _lseek(fd, offset, SEEK_SET);
+            _lseeki64(fd, offset, SEEK_SET);
             _read(fd, ret, length);
         }
         return ret ? ret : L_MAP_FAILED;
@@ -1780,6 +2141,8 @@ namespace LibcBridge
     int bridgeMunmap(void *addr, size_t length)
     {
         log_trace("Intercepted munmap: addr=%p, len=%zu", addr, length);
+        if (v4l2CameraMunmap(addr))
+            return 0;
         if (VirtualFree(addr, 0, MEM_RELEASE))
         {
             return 0;
@@ -1793,9 +2156,138 @@ namespace LibcBridge
         return 0;
     }
 
+    struct linux_glob32_t
+    {
+        uint32_t gl_pathc;
+        uint32_t gl_pathv; // char **
+        uint32_t gl_offs;
+        int32_t gl_flags;
+        uint32_t gl_closedir;
+        uint32_t gl_readdir;
+        uint32_t gl_opendir;
+        uint32_t gl_lstat;
+        uint32_t gl_stat;
+    };
+
+    int bridgeGlob(const char *pattern, int flags, int (*errfunc)(const char *eacces, int errcode), void *pglob)
+    {
+        log_info("Intercepted glob: %s, flags: 0x%X", pattern, flags);
+        if (!pglob)
+            return -1;
+
+        linux_glob32_t *g = (linux_glob32_t *)pglob;
+
+        bool append = (flags & 0x0020); // GLOB_APPEND
+        bool dooffs = (flags & 0x0008); // GLOB_DOOFFS
+
+        if (!append)
+        {
+            g->gl_pathc = 0;
+            g->gl_pathv = 0;
+        }
+
+        std::vector<std::string> results;
+
+        WIN32_FIND_DATAA findData;
+        HANDLE hFind = FindFirstFileA(pattern, &findData);
+        if (hFind != INVALID_HANDLE_VALUE)
+        {
+            do
+            {
+                if (strcmp(findData.cFileName, ".") == 0 || strcmp(findData.cFileName, "..") == 0)
+                    continue;
+
+                std::string fullPath;
+                std::string patStr(pattern);
+                size_t slash = patStr.find_last_of("/\\");
+                if (slash != std::string::npos)
+                {
+                    fullPath = patStr.substr(0, slash + 1) + findData.cFileName;
+                }
+                else
+                {
+                    fullPath = findData.cFileName;
+                }
+
+                if ((flags & 0x0002) && (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+                { // GLOB_MARK
+                    fullPath += "/";
+                }
+
+                results.push_back(fullPath);
+            } while (FindNextFileA(hFind, &findData));
+            FindClose(hFind);
+        }
+
+        if (results.empty() && (flags & 0x0010))
+        { // GLOB_NOCHECK
+            results.push_back(pattern);
+        }
+
+        if (results.empty() && !append)
+        {
+            return 3; // GLOB_NOMATCH
+        }
+
+        size_t reserve = dooffs ? g->gl_offs : 0;
+        size_t total_paths = g->gl_pathc + results.size();
+
+        uint32_t *pathv = (uint32_t *)MemoryManager::customRealloc((void *)g->gl_pathv, (reserve + total_paths + 1) * sizeof(uint32_t));
+        if (!pathv)
+            return 1; // GLOB_NOSPACE
+
+        if (!append)
+        {
+            for (size_t i = 0; i < reserve; ++i)
+            {
+                pathv[i] = 0;
+            }
+        }
+
+        for (size_t i = 0; i < results.size(); ++i)
+        {
+            char *str = MemoryManager::customStrdup(results[i].c_str());
+            pathv[reserve + g->gl_pathc + i] = (uint32_t)str;
+        }
+
+        pathv[reserve + total_paths] = 0; // null terminator
+
+        g->gl_pathv = (uint32_t)pathv;
+        g->gl_pathc = total_paths;
+        g->gl_flags = flags;
+
+        return 0; // Success
+    }
+
+    void bridgeGlobfree(void *pglob)
+    {
+        if (!pglob)
+            return;
+        linux_glob32_t *g = (linux_glob32_t *)pglob;
+
+        if (g->gl_pathv)
+        {
+            uint32_t *pathv = (uint32_t *)g->gl_pathv;
+            size_t reserve = (g->gl_flags & 0x0008) ? g->gl_offs : 0;
+            size_t total = reserve + g->gl_pathc;
+
+            for (size_t i = 0; i < total; ++i)
+            {
+                if (pathv[i])
+                {
+                    MemoryManager::customFree((void *)pathv[i]);
+                }
+            }
+            MemoryManager::customFree(pathv);
+            g->gl_pathv = 0;
+            g->gl_pathc = 0;
+        }
+    }
+
     int bridgePoll(struct pollfd *fds, int nfds, int timeout)
     {
         log_trace("Intercepted poll");
+        sharedSigioPoll();
 
         for (int i = 0; i < nfds; i++)
         {
@@ -2049,7 +2541,13 @@ namespace LibcBridge
         }
         fmt[i] = 0;
         size_t cap = (maxsize < 256) ? maxsize : 256;
-        size_t res = strftime(out, cap, fmt, timeptr);
+
+        char translated[512];
+        const char *effective = fmt;
+        if (translateStrftimeFormat(fmt, timeptr, translated, sizeof translated))
+            effective = translated;
+
+        size_t res = strftime(out, cap, effective, timeptr);
         for (i = 0; i < res; i++)
             s[i] = (uint32_t)out[i];
         if (maxsize > res)
@@ -2215,5 +2713,86 @@ namespace LibcBridge
     }
 
 } // namespace LibcBridge
+
+// Linux's SIGIO, for the sockets set O_ASYNC: the game's handler called when one has data. Linux interrupts the game
+// for it, even asleep: the handler of Gaelco's link (Link::onReceiveData) reads the other cabinets' data and sends
+// their acknowledgements at once, and a cabinet waiting for those resends after 17 ms. So two ways: a game's thread
+// calls it as it enters the calls it makes all the time (time, gettimeofday, clock_gettime, the sleeps, poll, select,
+// recvfrom, sendto), at most every 250 us, and a thread of the loader's waits for the data to call it while the game's
+// wait elsewhere (the frame's swap). One at a time, and never from inside the handler (Linux blocks SIGIO while it
+// runs). The handler reads every O_ASYNC socket until it is empty: whether it was called
+static volatile LONG sigioInHandler = 0;
+
+#ifdef _MSC_VER
+static bool sigioDeliver(void)
+#else
+__attribute__((force_align_arg_pointer)) static bool sigioDeliver(void)
+#endif
+{
+    void (*handler)(int) = LibcBridge::sigioHandler;
+    if (handler == SIG_DFL || handler == SIG_IGN || InterlockedCompareExchange(&sigioInHandler, 1, 0) != 0)
+        return false;
+    bool called = sharedSocketsAsyncReadable(0);
+    if (called)
+    {
+        int savedErrno = errno;
+#ifdef _MSC_VER
+        elfCall1((const void *)handler, 29);
+#else
+        handler(29);
+#endif
+        errno = savedErrno;
+    }
+    InterlockedExchange(&sigioInHandler, 0);
+    return called;
+}
+
+extern "C" void sharedSigioPoll(void)
+{
+    static volatile LONG64 lastCheck = 0;
+    static LONG64 interval = 0;
+    if (LibcBridge::sigioHandler == SIG_DFL || !sharedSocketsAsync() || sigioInHandler)
+        return;
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    if (!interval)
+    {
+        LARGE_INTEGER frequency;
+        QueryPerformanceFrequency(&frequency);
+        interval = frequency.QuadPart / 4000;
+    }
+    LONG64 last = lastCheck;
+    if (now.QuadPart - last < interval || InterlockedCompareExchange64(&lastCheck, now.QuadPart, last) != last)
+        return;
+    sigioDeliver();
+}
+
+// The loader's thread of SIGIO: data on an O_ASYNC socket, the handler called. Data left after it (a socket the
+// handler does not read) waits a millisecond, not to turn in a loop
+static unsigned __stdcall sigioThread(void *)
+{
+    for (;;)
+    {
+        if (!sharedSocketsAsync())
+            Sleep(10);
+        else if (sharedSocketsAsyncReadable(20) && !sigioDeliver())
+            Sleep(1);
+        else if (sharedSocketsAsyncReadable(0))
+            Sleep(1);
+    }
+    return 0;
+}
+
+static void sigioThreadStart(void)
+{
+    static volatile LONG started = 0;
+    if (InterlockedCompareExchange(&started, 1, 0) != 0)
+        return;
+    HANDLE thread = (HANDLE)_beginthreadex(NULL, 0, sigioThread, NULL, 0, NULL);
+    if (thread)
+        CloseHandle(thread);
+    else
+        log_error("SIGIO: the loader's thread did not start, the handler only called from the game's calls");
+}
 
 #endif

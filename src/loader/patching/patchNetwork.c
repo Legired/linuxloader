@@ -9,6 +9,7 @@
 #include "../config/config.h"
 #include "../log/log.h"
 #include "../patching/flowControl.h"
+#include "../redirections/writeDir.h"
 
 #ifdef __linux__
 #include <dlfcn.h>
@@ -17,7 +18,12 @@
 #include <netdb.h>
 #include <sys/ioctl.h>
 #else
+#include <winsock2.h>
 #include <ws2tcpip.h>
+#include <iphlpapi.h>
+// The game's bind (elfLoader/networkBridge.cpp): its sockets are the game's descriptors, not Winsock's
+int bridgeBind(SOCKET fd, const struct sockaddr *name, int namelen);
+int bridgeSetsockopt(SOCKET fd, int level, int optname, const char *optval, int optlen);
 #endif
 
 extern uint32_t gId;
@@ -26,7 +32,183 @@ char *rtunedSortedIPs[4];
 uint8_t rtunedLinkId = 0;
 uint8_t rtunedCabs = 0;
 
+void (*vf5SetBroadcastAddrOri)(int, int, char*) = NULL;
+
 typedef struct sockaddr_in Sockaddr;
+
+
+#ifndef __linux__
+static int getWindowsNetworkInfo(char *outIp, char *outMask)
+{
+    ULONG bufLen = sizeof(IP_ADAPTER_INFO);
+    PIP_ADAPTER_INFO adapterInfo = (PIP_ADAPTER_INFO)malloc(bufLen);
+    if (adapterInfo == NULL)
+    {
+        return 0;
+    }
+
+    if (GetAdaptersInfo(adapterInfo, &bufLen) == ERROR_BUFFER_OVERFLOW)
+    {
+        free(adapterInfo);
+        adapterInfo = (PIP_ADAPTER_INFO)malloc(bufLen);
+        if (adapterInfo == NULL)
+        {
+            return 0;
+        }
+    }
+
+    if (GetAdaptersInfo(adapterInfo, &bufLen) == NO_ERROR)
+    {
+        const char *targetNic = getConfig()->nicName;
+        PIP_ADAPTER_INFO adapterPtr = adapterInfo;
+        PIP_ADAPTER_INFO selectedAdapter = NULL;
+
+        while (adapterPtr != NULL)
+        {
+            if (targetNic != NULL && targetNic[0] != '\0')
+            {
+                if (strstr(adapterPtr->AdapterName, targetNic) != NULL ||
+                    strstr(adapterPtr->Description, targetNic) != NULL)
+                {
+                    selectedAdapter = adapterPtr;
+                    break;
+                }
+            }
+            else if (strcmp(adapterPtr->IpAddressList.IpAddress.String, "0.0.0.0") != 0 &&
+                     strcmp(adapterPtr->IpAddressList.IpAddress.String, "127.0.0.1") != 0)
+            {
+                if (selectedAdapter == NULL)
+                {
+                    selectedAdapter = adapterPtr;
+                }
+            }
+            adapterPtr = adapterPtr->Next;
+        }
+
+        if (selectedAdapter == NULL && adapterInfo != NULL)
+        {
+            selectedAdapter = adapterInfo;
+        }
+
+        if (selectedAdapter != NULL)
+        {
+            if (outIp != NULL)
+            {
+                strncpy(outIp, selectedAdapter->IpAddressList.IpAddress.String, INET_ADDRSTRLEN - 1);
+                outIp[INET_ADDRSTRLEN - 1] = '\0';
+            }
+            if (outMask != NULL)
+            {
+                strncpy(outMask, selectedAdapter->IpAddressList.IpMask.String, INET_ADDRSTRLEN - 1);
+                outMask[INET_ADDRSTRLEN - 1] = '\0';
+            }
+            free(adapterInfo);
+            return 1;
+        }
+    }
+
+    free(adapterInfo);
+    return 0;
+}
+#endif
+
+char *getInterfaceIPAddr()
+{
+#ifdef __linux__
+    int fd;
+    struct ifreq ifr;
+
+    fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd == -1) {
+        return "192.168.1.200";
+    }
+    ifr.ifr_addr.sa_family = AF_INET;
+    strncpy(ifr.ifr_name, getConfig()->nicName, IFNAMSIZ - 1);
+    
+    if (ioctl(fd, SIOCGIFADDR, &ifr) == -1) {
+        close(fd);
+        return "192.168.1.200";
+    }
+    close(fd);
+    return inet_ntoa(((struct sockaddr_in *)&ifr.ifr_addr)->sin_addr);
+#else
+    static char ipBuf[INET_ADDRSTRLEN];
+    if (getWindowsNetworkInfo(ipBuf, NULL)) {
+        return ipBuf;
+    }
+    return "192.168.1.200";
+#endif
+}
+
+char *getNetworkMask()
+{
+#ifdef __linux__
+    int fd;
+    struct ifreq ifr;
+
+    fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd == -1) {
+        return "255.255.255.0";
+    }
+    ifr.ifr_addr.sa_family = AF_INET;
+    strncpy(ifr.ifr_name, getConfig()->nicName, IFNAMSIZ - 1);
+    
+    if (ioctl(fd, SIOCGIFNETMASK, &ifr) == -1) {
+        close(fd);
+        return "255.255.255.0";
+    }
+    close(fd);
+    return inet_ntoa(((struct sockaddr_in *)&ifr.ifr_addr)->sin_addr);
+#else
+    static char maskBuf[INET_ADDRSTRLEN];
+    if (getWindowsNetworkInfo(NULL, maskBuf)) {
+        return maskBuf;
+    }
+    return "255.255.255.0";
+#endif
+}
+
+char *getBroadcastAddr()
+{
+    static char bcastBuf[INET_ADDRSTRLEN];
+
+    const char *ipStr = getInterfaceIPAddr();
+    struct in_addr ipAddr;
+    if (inet_pton(AF_INET, ipStr, &ipAddr) <= 0)
+    {
+        log_error("getBroadcastAddr: Invalid IP address format '%s'", ipStr);
+        return "192.168.1.255";
+    }
+
+    const char *maskStr = getNetworkMask();
+    struct in_addr maskAddr;
+    if (inet_pton(AF_INET, maskStr, &maskAddr) <= 0)
+    {
+        log_error("getBroadcastAddr: Invalid network mask format '%s'", maskStr);
+        return "192.168.1.255";
+    }
+
+    uint32_t ipHost = ntohl(ipAddr.s_addr);
+    uint32_t maskHost = ntohl(maskAddr.s_addr);
+
+    uint32_t bcastHost = ipHost | (~maskHost);
+
+    struct in_addr bcastAddr;
+    bcastAddr.s_addr = htonl(bcastHost);
+
+    if (inet_ntop(AF_INET, &bcastAddr, bcastBuf, INET_ADDRSTRLEN) == NULL)
+    {
+        log_error("getBroadcastAddr: inet_ntop failed to format broadcast address");
+        return "192.168.1.255";
+    }
+
+    return bcastBuf;
+}
+
+void setVf5BroadcastAddr(int a, int b, char* c)
+{
+    vf5SetBroadcastAddrOri(a, b, getBroadcastAddr());
+}
 
 void hummerSetIPs(size_t firstAddress)
 {
@@ -50,7 +232,8 @@ int rtunedGetCabs()
 
 void rtunedGetLinkIdandCabs()
 {
-    FILE *f = fopen(getConfig()->sramPath, "rb");
+    // The cabinet's SRAM: the write folder's (its LINK ID set in the test menu) when there is one
+    FILE *f = writeDirFopen(getConfig()->sramPath, "rb");
     if (f == NULL)
         return;
     fseek(f, 0xc011, SEEK_SET);
@@ -107,9 +290,22 @@ void rtunedSetIPs()
     rtunedRotateIps(rtunedIPs, rtunedSortedIPs, rtunedCabs, rtunedLinkId);
 }
 
+// Nirin's clConfig::getIPString(i): the address of the cabinet with PCB ID i + 1, from data/lua/config.lua (172.19.1.1
+// to 4). With the network patches, IP_CAB1 to 4 when set: the cabinets' own addresses, or the copies' on one PC. The
+// game sets eth0 to its PCB ID's, binds its receiver to each one (its own only succeeds) and sends to the others
+const char *nirinGetIPString(int index)
+{
+    if (index < 0 || index > 3)
+        return (const char *)0x083E4C57;
+    const char *cabs[4] = {getConfig()->IpCab1, getConfig()->IpCab2, getConfig()->IpCab3, getConfig()->IpCab4};
+    if (getConfig()->enableNetworkPatches && cabs[index][0])
+        return cabs[index];
+    return (const char *)(0x083F1000 + 64 * index);
+}
+
 int rtunedBind(int sockfd, const struct sockaddr *addr, socklen_t addrlen)
 {
-    if (rtunedCabs > 1)
+    if (rtunedCabs > 1 && rtunedLinkId >= 1 && rtunedLinkId <= rtunedCabs && getConfig()->enableNetworkPatches)
     {
         int idx1 = 0;
         int idx2 = 0;
@@ -126,7 +322,15 @@ int rtunedBind(int sockfd, const struct sockaddr *addr, socklen_t addrlen)
         setVariable(0x0851bf90, invIp);
         setVariable(0x0851bf98, invIpBcast);
     }
+#ifdef __linux__
     return bind(sockfd, addr, addrlen);
+#else
+    // The link's receive thread waits in recvfrom; on Linux alarm() wakes it to see the stop flag when the link ends,
+    // a stub here: a 2 s timeout instead, or the game would freeze on a link lost (the thread retries on an error)
+    int linuxTimeval[2] = {2, 0};
+    bridgeSetsockopt((SOCKET)sockfd, 1, 20, (const char *)linuxTimeval, sizeof(linuxTimeval)); // SOL_SOCKET, SO_RCVTIMEO
+    return bridgeBind((SOCKET)sockfd, addr, addrlen);
+#endif
 }
 
 #ifdef __linux__

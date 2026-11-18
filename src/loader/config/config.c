@@ -184,17 +184,21 @@ void setDefaultValues(EmulatorConfig *cfg)
     strcpy(cfg->sramPath, "sram.bin");
     strcpy(cfg->libCgPath, "");
     strcpy(cfg->jvsPath, "/dev/ttyUSB0");
+    strcpy(cfg->tempWrites, "");
     strcpy(cfg->serial1Path, "/dev/ttyS0");
     strcpy(cfg->serial2Path, "/dev/ttyS1");
     cfg->width = 640;
     cfg->height = 480;
     cfg->boostRenderRes = 1;
+    cfg->displayIndex = 0;
     cfg->region = EX;
     cfg->freeplay = -1;
     cfg->showDebugMessages = 0;
+    cfg->logFile = 1;
     cfg->useAltJvsPassthrough = 0;
     cfg->hummerFlickerFix = 0;
     cfg->keepAspectRatio = 1;
+    cfg->scalingFilterNearest = 0;
     cfg->ramboGunsSwitch = 0;
     cfg->harleyAnalogRemap = 0;
     cfg->id5ChineseLanguage = 0;
@@ -213,7 +217,7 @@ void setDefaultValues(EmulatorConfig *cfg)
     cfg->fpsTarget = 60.0f;
     cfg->phScreenMode = 2;
     cfg->phTestScreenSingle = 1;
-    cfg->phUseZink = 1;
+    cfg->vf5CabinetMode = SATELLITE;
     cfg->disableBuiltinFont = 0;
     cfg->disableBuiltinLogos = 0;
     cfg->hideCursor = 1;
@@ -231,6 +235,11 @@ void setDefaultValues(EmulatorConfig *cfg)
     cfg->outputsNetworkUdpPort = 8001;
     cfg->ffbStrength = 100;
     cfg->ffbInvert = 0;
+    cfg->ffbConstantGain = 100;
+    cfg->ffbSpringGain = 100;
+    cfg->ffbDamperGain = 100;
+    cfg->ffbSineGain = 100;
+    strcpy(cfg->ffbDevice, "AUTO");
     strcpy(cfg->gamesDir, "");
     strcpy(cfg->language, "auto");
     cfg->settingsMenu = 1;
@@ -246,6 +255,7 @@ void setDefaultValues(EmulatorConfig *cfg)
     strcpy(cfg->tooSpicyIpCab1, "");
     strcpy(cfg->tooSpicyIpCab2, "");
     strcpy(cfg->srtvIP, "");
+    strcpy(cfg->localLinkIP, "");
     cfg->cpuFreqGhz = 0.0f;
     memset(&cfg->arcadeInputs, 0, sizeof(cfg->arcadeInputs));
     cfg->crc32 = 0;
@@ -255,10 +265,14 @@ void setDefaultValues(EmulatorConfig *cfg)
     cfg->whiteBorderPercentage = 0.02f;
     cfg->blackBorderPercentage = 0.0f;
     cfg->inputMode = 1;
+    cfg->buttonsFromOne = 1;
     cfg->enableCrosshairs = 0;
     cfg->gsevoCrosshairAlwaysOn = 0;
     cfg->gsevoCrosshairAlwaysOff = 0;
     cfg->noCardReader = 1;
+    strcpy(cfg->camera, "AUTO");
+    strcpy(cfg->cameraPicture, "");
+    cfg->stereo3d = 0;
     strcpy(cfg->p1CrossHairPath, "");
     strcpy(cfg->p2CrossHairPath, "");
     cfg->customCrossHairWidth = 64;
@@ -344,6 +358,21 @@ static int getInt(const IniConfig *ini, const char *section, const char *key, in
     return atoi(valueStr);
 }
 
+static int isAuto(const IniConfig *ini, const char *section, const char *key)
+{
+    const char *rawValue = getValue(ini, section, key);
+    if (!rawValue)
+        return 1;
+
+    char cleanBuffer[256];
+    char *valueStr = cleanValue(rawValue, cleanBuffer, sizeof(cleanBuffer));
+    if (!valueStr)
+        return 1;
+
+    toLowerCase(valueStr);
+    return strcmp(valueStr, "auto") == 0;
+}
+
 static float getFloat(const IniConfig *ini, const char *section, const char *key, float defaultValue)
 {
     const char *rawValue = getValue(ini, section, key);
@@ -372,8 +401,17 @@ static void getString(const IniConfig *ini, const char *section, const char *key
 void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
 {
     // [Display]
-    config->width = getInt(ini, "Display", "WIDTH", config->width);
-    config->height = getInt(ini, "Display", "HEIGHT", config->height);
+    int nativeWidth = config->width;
+    int nativeHeight = config->height;
+    int autoWidth = isAuto(ini, "Display", "WIDTH");
+    int autoHeight = isAuto(ini, "Display", "HEIGHT");
+    config->width = getInt(ini, "Display", "WIDTH", nativeWidth);
+    config->height = getInt(ini, "Display", "HEIGHT", nativeHeight);
+    // One side AUTO: derive it from the game's native aspect ratio (rounded to even)
+    if (autoWidth && !autoHeight && config->height > 0)
+        config->width = ((config->height * nativeWidth / nativeHeight) + 1) & ~1;
+    else if (autoHeight && !autoWidth && config->width > 0)
+        config->height = ((config->width * nativeHeight / nativeWidth) + 1) & ~1;
     config->internalWidth = getInt(ini, "Display", "WIDTH", 0); // AUTO stays 0
     config->internalHeight = getInt(ini, "Display", "HEIGHT", 0);
     config->boostRenderRes = getInt(ini, "Display", "BOOST_RENDER_RES", config->boostRenderRes);
@@ -421,10 +459,22 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
         config->displayMode = DISPLAY_BORDERLESS_STRETCH;
     if (config->displayMode >= 0) // DISPLAY_MODE takes over FULLSCREEN
         config->fullscreen = config->displayMode >= DISPLAY_FULLSCREEN;
+    config->displayIndex = getInt(ini, "Display", "DISPLAY_INDEX", config->displayIndex);
     config->borderEnabled = getInt(ini, "Display", "BORDER_ENABLED", config->borderEnabled);
 	config->whiteBorderPercentage = getFloat(ini, "Display", "WHITE_BORDER_PERCENTAGE", config->whiteBorderPercentage * 100.0f) / 100.0f;
 	config->blackBorderPercentage = getFloat(ini, "Display", "BLACK_BORDER_PERCENTAGE", config->blackBorderPercentage * 100.0f) / 100.0f;
     config->keepAspectRatio = getInt(ini, "Display", "KEEP_ASPECT_RATIO", config->keepAspectRatio);
+    const char *scalingFilterRaw = getValue(ini, "Display", "SCALING_FILTER");
+    if (scalingFilterRaw)
+    {
+        char cleanBuffer[16];
+        char *scalingFilterStr = cleanValue(scalingFilterRaw, cleanBuffer, sizeof(cleanBuffer));
+        toLowerCase(scalingFilterStr);
+        if (strcmp(scalingFilterStr, "nearest") == 0)
+            config->scalingFilterNearest = 1;
+        else if (strcmp(scalingFilterStr, "linear") == 0)
+            config->scalingFilterNearest = 0;
+    }
     config->hideCursor = getInt(ini, "Display", "HIDE_CURSOR", config->hideCursor);
     config->fpsLimiter = getInt(ini, "Display", "FPS_LIMITER_ENABLED", config->fpsLimiter);
     config->fpsTarget = getFloat(ini, "Display", "FPS_TARGET", config->fpsTarget);
@@ -433,6 +483,7 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
 
     // [Input]
     config->inputMode = getInt(ini, "Input", "INPUT_MODE", config->inputMode);
+    config->buttonsFromOne = getInt(ini, "Input", "BUTTONS_FROM_ONE", config->buttonsFromOne) != 0;
 
     // [Emulation]
     const char *regionRaw = getValue(ini, "Emulation", "REGION");
@@ -471,6 +522,7 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
     getString(ini, "Paths", "SRAM_PATH", config->sramPath, MAX_PATH_LENGTH);
     getString(ini, "Paths", "EEPROM_PATH", config->eepromPath, MAX_PATH_LENGTH);
     getString(ini, "Paths", "LIBCG_PATH", config->libCgPath, MAX_PATH_LENGTH);
+    getString(ini, "Paths", "TEMP_WRITES", config->tempWrites, sizeof(config->tempWrites));
 
     // [Graphics]
     config->hummerFlickerFix = getInt(ini, "Graphics", "HUMMER_FLICKER_FIX", config->hummerFlickerFix);
@@ -490,7 +542,6 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
     // [GameSpecific]
     config->phScreenMode = getInt(ini, "GameSpecific", "PRIMEVAL_HUNT_SCREEN_MODE", config->phScreenMode);
     config->phTestScreenSingle = getInt(ini, "GameSpecific", "PRIMEVAL_HUNT_TEST_SCREEN_SINGLE", config->phTestScreenSingle);
-    config->phUseZink = getInt(ini, "GameSpecific", "PRIMEVAL_HUNT_USE_ZINK", config->phUseZink);
     config->skipOutrunCabinetCheck = getInt(ini, "GameSpecific", "SKIP_OUTRUN_CABINET_CHECK", config->skipOutrunCabinetCheck);
     config->mj4EnabledAtT = getInt(ini, "GameSpecific", "MJ4_ENABLED_ALL_THE_TIME", config->mj4EnabledAtT);
     config->cpuFreqGhz = getFloat(ini, "GameSpecific", "CPU_FREQ_GHZ", config->cpuFreqGhz);
@@ -510,6 +561,7 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
     config->gsevoCrosshairAlwaysOff = getInt(ini, "CrossHairs", "GSEVO_CROSSHAIR_ALWAYS_OFF", config->gsevoCrosshairAlwaysOff);
 
     config->showDebugMessages = getInt(ini, "System", "DEBUG_MSGS", config->showDebugMessages);
+    config->logFile = getInt(ini, "System", "LOG_FILE", config->logFile);
     config->useAltJvsPassthrough = getInt(ini, "System", "USE_ALT_JVS_PASSTHROUGH", config->useAltJvsPassthrough);
     const char *colourRaw = getValue(ini, "System", "LINDBERGH_COLOUR");
     if (colourRaw)
@@ -537,6 +589,16 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
     config->outputsNetworkUdpPort = getInt(ini, "Outputs", "OUTPUTS_NETWORK_UDP_PORT", config->outputsNetworkUdpPort);
     config->ffbStrength = getInt(ini, "ForceFeedback", "FFB_STRENGTH", config->ffbStrength);
     config->ffbInvert = getInt(ini, "ForceFeedback", "FFB_INVERT", config->ffbInvert);
+    // A negative gain (or NONE) turns its effect off
+    int *gains[] = {&config->ffbConstantGain, &config->ffbSpringGain, &config->ffbDamperGain, &config->ffbSineGain};
+    const char *gainKeys[] = {"FFB_CONSTANT_GAIN", "FFB_SPRING_GAIN", "FFB_DAMPER_GAIN", "FFB_SINE_GAIN"};
+    for (size_t i = 0; i < sizeof(gains) / sizeof(gains[0]); i++)
+    {
+        *gains[i] = getInt(ini, "ForceFeedback", gainKeys[i], *gains[i]);
+        if (*gains[i] < 0)
+            *gains[i] = 0;
+    }
+    getString(ini, "ForceFeedback", "FFB_DEVICE", config->ffbDevice, sizeof(config->ffbDevice));
     getString(ini, "Launcher", "GAMES_DIR", config->gamesDir, MAX_PATH_LENGTH);
     getString(ini, "Launcher", "LANGUAGE", config->language, sizeof(config->language));
     config->settingsMenu = getInt(ini, "Launcher", "SETTINGS_MENU", config->settingsMenu);
@@ -552,6 +614,13 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
     getString(ini, "Network", "2SPICY_IP_CAB1", config->tooSpicyIpCab1, 16);
     getString(ini, "Network", "2SPICY_IP_CAB2", config->tooSpicyIpCab2, 16);
     getString(ini, "Network", "SRTV_IPADDRESS", config->srtvIP, 16);
+    getString(ini, "Network", "LOCAL_LINK_ADDRESS", config->localLinkIP, 16);
+    // The link on one PC: this copy's address is this cabinet's for the games that take it from their own key
+    if (strncmp(config->localLinkIP, "127.", 4) == 0 && strcmp(config->localLinkIP, "127.0.0.1") != 0)
+    {
+        strcpy(config->or2IP, config->localLinkIP);
+        strcpy(config->srtvIP, config->localLinkIP);
+    }
 
     // [EVDEV]
     getString(ini, "EVDEV", "TEST_BUTTON", config->arcadeInputs.test, INPUT_STRING_LENGTH);
@@ -635,7 +704,7 @@ static bool sameText(const char *a, const char *b)
     return tolower((unsigned char)*a) == tolower((unsigned char)*b);
 }
 
-static void applyOverrides(IniConfig *ini)
+void configApplyOverrides(IniConfig *ini)
 {
     static const char *sections[] = {"Cards",    "CrossHairs", "Cursor",  "Display", "EVDEV",   "Emulation", "ForceFeedback", "GameSpecific",
                                      "Graphics", "Input",      "Launcher", "Network", "Outputs", "Paths",     "System"};
@@ -692,6 +761,17 @@ static void applyGameOptions(const IniConfig *ini)
         gameBoardLoad(board, rawEmulate ? cleanValue(rawEmulate, emulate, sizeof(emulate)) : NULL,
                       rawPath ? cleanValue(rawPath, path, sizeof(path)) : NULL);
     }
+    // The camera's two keys, texts: not on the Tab window's page
+    if (section[0] && gameHasCamera())
+    {
+        EmulatorConfig *cfg = getConfig();
+        const char *raw = getValue(ini, section, "CAMERA");
+        if (raw)
+            cleanValue(raw, cfg->camera, sizeof(cfg->camera));
+        raw = getValue(ini, section, "CAMERA_PICTURE");
+        if (raw)
+            cleanValue(raw, cfg->cameraPicture, sizeof(cfg->cameraPicture));
+    }
     gameOptionsRemember();
 }
 
@@ -733,7 +813,7 @@ int initConfig(const char *configFilePath)
 
     config.inputMode = 0;
 
-    char filePath[PATH_MAX];
+    char filePath[PATH_MAX] = ""; // none found under Windows: the defaults, and no file name made of stack bytes
     if (configFilePath != NULL && configFilePath[0] != '\0')
     {
         strncpy(filePath, configFilePath, PATH_MAX - 1);
@@ -766,7 +846,7 @@ int initConfig(const char *configFilePath)
         return 1;
     }
 
-    applyOverrides(ini);
+    configApplyOverrides(ini);
     applyIniConfig(&config, ini);
     applyGameOptions(ini);
 
@@ -786,6 +866,27 @@ int loadConfigFile(const char *configFilePath)
     if (ini == NULL)
         return 1;
     applyIniConfig(&config, ini);
+    iniFree(ini);
+    return 0;
+}
+
+// A game's settings as the game reads them, for the picker's "Game options" window: the game crc32 names, the settings
+// file it is launched with, its [Game.<short name>] section over the general keys. Returns 1 for a game not known.
+int loadGameConfigFile(const char *configFilePath, uint32_t crc32)
+{
+    setDefaultValues(&config);
+    config.crc32 = crc32;
+    if (detectGame(crc32) != 0)
+        return 1;
+    config.inputMode = 0;
+    IniConfig *ini = iniLoad(configFilePath);
+    if (ini == NULL)
+    {
+        gameOptionsRemember();
+        return 0;
+    }
+    applyIniConfig(&config, ini);
+    applyGameOptions(ini);
     iniFree(ini);
     return 0;
 }

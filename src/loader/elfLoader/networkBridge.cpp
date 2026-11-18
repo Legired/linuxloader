@@ -1,7 +1,5 @@
 #if defined(_WIN32) || defined(__MINGW32__)
 // #include <mutex>
-#include <io.h>
-#include <fcntl.h>
 #include <algorithm>
 #include <vector>
 #include "networkBridge.hpp"
@@ -20,6 +18,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 
 static std::mutex g_net_mutex;
 
@@ -119,50 +118,6 @@ static int mapWSAErrorToErrno(int wsaError)
         default:
             return 22; // EINVAL
     }
-}
-
-// Initial D 4/5: small descriptors for sockets. Windows' socket handles are in the thousands, past the 1024 bits of
-// Linux's fd_set: the game's FD_SET on one wrote past its set, on its own stack (its ALL.Net HTTP client crashed after
-// connect). Each socket gets a C library descriptor of its own (opened on NUL, so the number is unique and below the
-// handles) and every bridge turns it back into the socket.
-#define LL_SOCKET_FDS 1024
-static SOCKET llFdSock[LL_SOCKET_FDS];
-
-extern "C" SOCKET llFdSocket(int fd)
-{
-    if (fd >= 0 && fd < LL_SOCKET_FDS && llFdSock[fd])
-        return llFdSock[fd];
-    return (SOCKET)(unsigned int)fd;
-}
-
-extern "C" int llIsSocketFd(int fd)
-{
-    return fd >= 0 && fd < LL_SOCKET_FDS && llFdSock[fd] != 0;
-}
-
-extern "C" int llCloseSocketFd(int fd)
-{
-    SOCKET s = llFdSock[fd];
-    llFdSock[fd] = 0;
-    _close(fd);
-    return closesocket(s) == 0 ? 0 : -1;
-}
-
-static bool idArcadeRedirect();
-
-static SOCKET llSocketFd(SOCKET s)
-{
-    if (s == INVALID_SOCKET || !idArcadeRedirect())
-        return s;
-    int fd = _open("NUL", _O_RDWR | _O_BINARY);
-    if (fd < 0 || fd >= LL_SOCKET_FDS)
-    {
-        if (fd >= 0)
-            _close(fd);
-        return s;
-    }
-    llFdSock[fd] = s;
-    return (SOCKET)fd;
 }
 
 // getaddrinfo's answer in Linux i386's layout: ai_addr comes before ai_canonname there, after it in Windows', and
@@ -406,11 +361,14 @@ namespace NetworkBridge
 // the group refused (linuxSockopt). Its boot sees itself so, as a cabinet alone on its link
 static uint32_t ownAddress()
 {
+    // The link on one PC: the game's address is this copy's (eth0Address), nothing to answer for
+    if (sharedLocalLinkAddress())
+        return 0;
     const char *address = sharedEth0SetAddress();
     return address ? inet_addr(address) : 0;
 }
 
-static bool isThisPc(uint32_t address)
+static const std::vector<uint32_t> &thisPcAddresses()
 {
     static std::vector<uint32_t> local;
     static std::once_flag once;
@@ -426,7 +384,86 @@ static bool isThisPc(uint32_t address)
             freeaddrinfo(list);
         }
     });
+    return local;
+}
+
+static bool isThisPc(uint32_t address)
+{
+    const std::vector<uint32_t> &local = thisPcAddresses();
     return std::find(local.begin(), local.end(), address) != local.end();
+}
+
+// This PC's address in the /24 of the game's own (Namco's 192.168.GROUP.x): the cabinets' network. 0 for none
+static uint32_t lanAddressOf(uint32_t gameAddress)
+{
+    for (uint32_t address : thisPcAddresses())
+        if (address != htonl(INADDR_LOOPBACK) && ((address ^ gameAddress) & htonl(0xFFFFFF00)) == 0)
+            return address;
+    return 0;
+}
+
+// Dead Heat Riders takes another cabinet's packets only from a source whose last number has its two last digits at 4
+// or less (clNet::isResionCheck: .4, .41, .42 pass, .5 not): its cabinets' own addresses, 192.168.G.(10 * TOTAL + PCB
+// ID), always do, the PCs' not (racecab2, 192.168.1.5). An other cabinet is shown to it under its game address, learnt
+// from its status packets (36 bytes, type 0x1903 at +0x14, its PCB ID - 1 at +0x1a and TOTAL at +0x1b), and that
+// address taken back to its PC's for what the game sends it or connects to
+#define LINK_PEERS 8
+static struct
+{
+    uint32_t game, pc; // network order
+} linkPeers[LINK_PEERS];
+static int linkPeerCount = 0;
+static SRWLOCK linkPeerLock = SRWLOCK_INIT;
+
+static void linkPeerLearn(const struct sockaddr_in *from, const WSABUF *bufs, DWORD count, DWORD received)
+{
+    uint32_t own = ownAddress();
+    if (getConfig()->crc32 != DEAD_HEAT_RIDERS || !own || !from || from->sin_family != AF_INET || received != 36 ||
+        isThisPc(from->sin_addr.s_addr))
+        return;
+    unsigned char packet[36];
+    DWORD copied = 0;
+    for (DWORD i = 0; i < count && copied < sizeof(packet); i++)
+    {
+        DWORD part = bufs[i].len < sizeof(packet) - copied ? bufs[i].len : sizeof(packet) - copied;
+        memcpy(packet + copied, bufs[i].buf, part);
+        copied += part;
+    }
+    uint32_t type;
+    memcpy(&type, packet + 0x14, 4);
+    if (copied < sizeof(packet) || type != 0x1903)
+        return;
+    uint32_t game = htonl((ntohl(own) & 0xFFFFFF00) | ((packet[0x1a] + 10u * packet[0x1b] + 1u) & 0xFF));
+    AcquireSRWLockExclusive(&linkPeerLock);
+    int found = 0;
+    for (int i = 0; i < linkPeerCount && !found; i++)
+        if (linkPeers[i].pc == from->sin_addr.s_addr)
+        {
+            found = 1;
+            linkPeers[i].game = game;
+        }
+    if (!found && linkPeerCount < LINK_PEERS)
+    {
+        linkPeers[linkPeerCount].game = game;
+        linkPeers[linkPeerCount++].pc = from->sin_addr.s_addr;
+        char a[16], b[16];
+        InetNtopA(AF_INET, &game, a, sizeof(a));
+        InetNtopA(AF_INET, (void *)&from->sin_addr, b, sizeof(b));
+        log_warn("Link: the cabinet at %s shown to the game as %s", b, a);
+    }
+    ReleaseSRWLockExclusive(&linkPeerLock);
+}
+
+// An other cabinet's address, its PC's to the game's (toGame) or back
+static uint32_t linkPeerSwap(uint32_t address, bool toGame)
+{
+    uint32_t swapped = address;
+    AcquireSRWLockShared(&linkPeerLock);
+    for (int i = 0; i < linkPeerCount; i++)
+        if ((toGame ? linkPeers[i].pc : linkPeers[i].game) == address)
+            swapped = toGame ? linkPeers[i].game : linkPeers[i].pc;
+    ReleaseSRWLockShared(&linkPeerLock);
+    return swapped;
 }
 
 static void fromThisPc(void *address)
@@ -435,6 +472,8 @@ static void fromThisPc(void *address)
     uint32_t own = ownAddress();
     if (own && in && in->sin_family == AF_INET && isThisPc(in->sin_addr.s_addr))
         in->sin_addr.s_addr = own;
+    else if (own && in && in->sin_family == AF_INET && linkPeerCount)
+        in->sin_addr.s_addr = linkPeerSwap(in->sin_addr.s_addr, true);
 }
 
 // For sysBridge.cpp's getpeername
@@ -447,13 +486,19 @@ static const struct sockaddr *toThisPc(const void *address, struct sockaddr_in *
 {
     const struct sockaddr_in *in = (const struct sockaddr_in *)address;
     uint32_t own = ownAddress();
-    if (!own || !in || in->sin_family != AF_INET || in->sin_addr.s_addr != own)
+    if (!own || !in || in->sin_family != AF_INET)
+        return (const struct sockaddr *)address;
+    uint32_t pc = in->sin_addr.s_addr == own ? htonl(INADDR_LOOPBACK)
+                  : linkPeerCount             ? linkPeerSwap(in->sin_addr.s_addr, false)
+                                              : in->sin_addr.s_addr;
+    if (pc == in->sin_addr.s_addr)
         return (const struct sockaddr *)address;
     *copy = *in;
-    copy->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    copy->sin_addr.s_addr = pc;
     return (const struct sockaddr *)copy;
 }
 
+// Initial D 4 and 5 (ARCSERVER): Sega's servers, and the server box's search, sent to ArcServer
 static bool idKeepLocal(uint32_t hostOrder)
 {
     if (hostOrder == 0)
@@ -491,41 +536,245 @@ static const struct sockaddr *toServer(const void *address, struct sockaddr_in *
     return (const struct sockaddr *)copy;
 }
 
+// The link on one PC (sharedLocalLinkAddress): each copy of the loader has its own loopback address, 127.0.0.2,
+// 127.0.0.3... Its sockets are bound to it, those the game binds to any address and those it sends from unbound (Windows
+// would send them from 127.0.0.1), so that the copies share their ports and know each other's packets. Windows'
+// loopback carries no broadcast: one goes to each of the LOCAL_LINK_COPIES addresses from 127.0.0.2, the sender's too,
+// as a broadcast comes back on Linux. A multicast the same (Namco's 225.0.0.1), its group joined without Winsock
+#define LOCAL_LINK_COPIES 8
+
+static uint32_t localLinkAddress()
+{
+    const char *address = sharedLocalLinkAddress();
+    return address ? inet_addr(address) : 0;
+}
+
+static bool isLocalLinkBroadcast(const struct sockaddr *address)
+{
+    const struct sockaddr_in *in = (const struct sockaddr_in *)address;
+    return in && in->sin_family == AF_INET && localLinkAddress() &&
+           (in->sin_addr.s_addr == htonl(INADDR_BROADCAST) || (ntohl(in->sin_addr.s_addr) & 0xFF) == 0xFF ||
+            (ntohl(in->sin_addr.s_addr) >> 28) == 0xE);
+}
+
+// A socket not bound yet, before it sends: bound to this copy's address
+static void bindToLocalLink(SOCKET s)
+{
+    uint32_t own = localLinkAddress();
+    struct sockaddr_in bound = {};
+    int length = sizeof(bound);
+    if (!own || getsockname(s, (struct sockaddr *)&bound, &length) == 0 || WSAGetLastError() != WSAEINVAL)
+        return;
+    bound.sin_family = AF_INET;
+    bound.sin_addr.s_addr = own;
+    bound.sin_port = 0;
+    if (bind(s, (const struct sockaddr *)&bound, sizeof(bound)) == SOCKET_ERROR)
+        log_warn("Local link: socket not bound to its copy's address (%d)", WSAGetLastError());
+}
+
+// Gaelco's link broadcasts to the .255 of its Base IP, 90.0.0.255 as the cabinets came (Ring Riders always to that
+// one), which is no network of this PC's: Windows would send it to its gateway. Between cabinets it goes to the
+// broadcast of this PC's network
+static const char *addressText(const void *address, char *text, size_t size);
+
+static const struct sockaddr *toLanBroadcast(const struct sockaddr *address, struct sockaddr_in *copy)
+{
+    const struct sockaddr_in *in = (const struct sockaddr_in *)address;
+    uint32_t lan, mask;
+    if (getConfig()->gameGroup != GROUP_GAELCO || !in || in->sin_family != AF_INET ||
+        (ntohl(in->sin_addr.s_addr) & 0xFF) != 0xFF || lanAddressOf(in->sin_addr.s_addr) || !sharedLanAddress(&lan, &mask))
+        return address;
+    *copy = *in;
+    copy->sin_addr.s_addr = lan | ~mask;
+    static bool told = false;
+    if (!told)
+    {
+        char from[32], to[32];
+        log_warn("Link: the broadcasts to %s go to %s, this PC's network", addressText(address, from, sizeof(from)),
+                 addressText(copy, to, sizeof(to)));
+        told = true;
+    }
+    return (const struct sockaddr *)copy;
+}
+
+// A broadcast on the link on one PC, sent to each copy: the length sent when one copy at least got it
+static int sendToLocalLink(SOCKET s, WSABUF *bufs, DWORD count, int flags, const struct sockaddr *to)
+{
+    struct sockaddr_in copy = *(const struct sockaddr_in *)to;
+    int sent = SOCKET_ERROR, error = 0;
+    for (int n = 2; n < 2 + LOCAL_LINK_COPIES; n++)
+    {
+        copy.sin_addr.s_addr = htonl((INADDR_LOOPBACK & 0xFFFFFF00) | n);
+        DWORD bytes = 0;
+        if (WSASendTo(s, bufs, count, &bytes, flags, (const struct sockaddr *)&copy, sizeof(copy), NULL, NULL) == 0)
+            sent = (int)bytes;
+        else
+            error = WSAGetLastError();
+    }
+    if (sent == SOCKET_ERROR)
+        WSASetLastError(error);
+    return sent;
+}
+
+// Initial D 4 Japan's in-shop server box, which the loader plays (cStoreServerMonitor: UDP 13346, 0x210-byte "IDBP"
+// packets, the command at +4). A seat's search (0x0e, a broadcast to 192.168.37.255) is answered as the server (0x0f,
+// seat 0xff), which the seat then finds at the answer's source, 127.0.0.1; its alives to the server (0x10) are answered,
+// its pairing request (4) goes on to the other seat. The seats then talk to each other: their alives, the match server
+// on the odd seat (UDP 12222), the race (UDP 13349). No in-shop ranking (the box's TCP 9876)
+#define ID4_STORE_PORT 13346
+#define ID4_STORE_PACKET 0x210
+
+static void id4ServerAnswer(const char *request, uint32_t command)
+{
+    static SOCKET server = INVALID_SOCKET;
+    if (server == INVALID_SOCKET)
+    {
+        server = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        struct sockaddr_in local = {};
+        local.sin_family = AF_INET;
+        local.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        bind(server, (const struct sockaddr *)&local, sizeof(local));
+    }
+    char answer[ID4_STORE_PACKET];
+    memcpy(answer, request, sizeof(answer));
+    uint32_t value = command;
+    memcpy(answer + 0x4, &value, 4);
+    value = (uint32_t)time(NULL);
+    memcpy(answer + 0xc, &value, 4);
+    memcpy(&value, answer + 0x20, 4);
+    value |= 1; // a packet without it is ignored
+    memcpy(answer + 0x20, &value, 4);
+    value = INADDR_LOOPBACK; // the sender's address, host order
+    memcpy(answer + 0x24, &value, 4);
+    answer[0x2a] = (char)0xff; // the server's seat
+    answer[0x2b] = 'X';
+    value = 0;
+    memcpy(answer + 0x2c, &value, 4);
+    // To the seat's socket, bound to any address on a network, to this copy's on one PC
+    struct sockaddr_in seat = {};
+    seat.sin_family = AF_INET;
+    seat.sin_port = htons(ID4_STORE_PORT);
+    seat.sin_addr.s_addr = sharedLocalLinkAddress() ? inet_addr(sharedLocalLinkAddress()) : htonl(INADDR_LOOPBACK);
+    sendto(server, answer, sizeof(answer), 0, (const struct sockaddr *)&seat, sizeof(seat));
+}
+
+// True when the packet is the server box's business, *sent its length
+static bool id4ServerBox(SOCKET s, const char *buf, int len, const struct sockaddr *to, int *sent)
+{
+    const struct sockaddr_in *in = (const struct sockaddr_in *)to;
+    if (getConfig()->gameGroup != GROUP_ID4_JAP || len != ID4_STORE_PACKET || memcmp(buf, "IDBP", 4) != 0 || !in ||
+        in->sin_family != AF_INET || ntohs(in->sin_port) != ID4_STORE_PORT)
+        return false;
+    uint32_t command;
+    memcpy(&command, buf + 4, 4);
+    bool toServer = in->sin_addr.s_addr == htonl(INADDR_LOOPBACK);
+    if (command != 0x0e && !toServer)
+        return false; // to the other seat
+    *sent = len;
+    if (command == 0x0e)
+        id4ServerAnswer(buf, 0x0f);
+    else if (command == 0x10)
+        id4ServerAnswer(buf, 0x10);
+    else if (command == 4)
+    {
+        // The pairing request, on to the other seat: the copies on one PC, or ID_IP_SEAT_1 or 2, the one not this PC's
+        struct sockaddr_in other = *in;
+        if (sharedLocalLinkAddress())
+        {
+            WSABUF buffer = {(ULONG)len, (CHAR *)buf};
+            sendToLocalLink(s, &buffer, 1, 0, (const struct sockaddr *)&other);
+        }
+        else
+        {
+            const char *seats[2] = {getConfig()->idIpSeat1, getConfig()->idIpSeat2};
+            for (const char *seat : seats)
+            {
+                other.sin_addr.s_addr = inet_addr(seat);
+                if (seat[0] && other.sin_addr.s_addr != INADDR_NONE && !isThisPc(other.sin_addr.s_addr))
+                    sendto(s, buf, len, 0, (const struct sockaddr *)&other, sizeof(other));
+            }
+        }
+    }
+    log_info(">>> sendto: Initial D's server box, command 0x%x", command);
+    return true;
+}
+
+// Windows makes a UDP socket's next recvfrom fail with WSAECONNRESET when one of its datagrams found no one listening
+// (an ICMP port unreachable), Linux does not: a link cabinet sending before the other listens would take it for an
+// error
+#ifndef SIO_UDP_CONNRESET
+#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#endif
+
+// "a.b.c.d:port" of an IPv4 address, for the log (the link between cabinets: who talks to whom)
+static const char *addressText(const void *address, char *text, size_t size)
+{
+    const struct sockaddr_in *in = (const struct sockaddr_in *)address;
+    char ip[16] = "";
+    if (!in || in->sin_family != AF_INET || !InetNtopA(AF_INET, (void *)&in->sin_addr, ip, sizeof(ip)))
+        snprintf(text, size, "-");
+    else
+        snprintf(text, size, "%s:%u", ip, ntohs(in->sin_port));
+    return text;
+}
+
+// The Winsock socket behind one of the game's descriptors (filesystemShared.c): INVALID_SOCKET for another number,
+// which Winsock then refuses (ENOTSOCK)
+static SOCKET gameSocket(SOCKET fd)
+{
+    return sharedSocketOf((int)fd);
+}
+
 extern "C" SOCKET bridgeSocket(int af, int type, int protocol)
 {
     log_info(">>> socket called: af=%d, type=%d, protocol=%d", af, type, protocol);
+    // SOCK_PACKET, Linux's raw Ethernet socket: Gaelco's games ask eth0's MAC with it (Ring Riders numbers its cabinets
+    // with it) and set eth0's address, ioctls only (sharedIoctl). A UDP socket stands for it
+    if (af == AF_INET && type == 10)
+    {
+        log_info(">>> socket: SOCK_PACKET, a UDP socket for its ioctls");
+        type = SOCK_DGRAM;
+        protocol = 0;
+    }
     SOCKET s = socket(af, type, protocol);
     if (s == INVALID_SOCKET)
     {
         errno = mapWSAErrorToErrno(WSAGetLastError());
         return (SOCKET)-1;
     }
-    s = llSocketFd(s);
-    log_info(">>> socket EXIT: returning %lld", (long long)s);
-    return s;
+    if ((type & 0xF) == SOCK_DGRAM)
+    {
+        BOOL report = FALSE;
+        DWORD returned = 0;
+        WSAIoctl(s, SIO_UDP_CONNRESET, &report, sizeof(report), NULL, 0, &returned, NULL, NULL);
+    }
+    int fd = sharedSocketFdNew(s);
+    if (fd < 0)
+    {
+        closesocket(s);
+        errno = 24; // EMFILE
+        return (SOCKET)-1;
+    }
+    log_info(">>> socket EXIT: returning %d", fd);
+    return (SOCKET)fd;
 }
 
-extern "C" int bridgeConnect(SOCKET s, const struct sockaddr *name, int namelen)
+extern "C" int bridgeConnect(SOCKET fd, const struct sockaddr *name, int namelen)
 {
-    s = llFdSocket((int)s);
+    SOCKET s = gameSocket(fd);
+    char text[32];
+    log_info(">>> connect called: socket=%lld to %s", (long long)fd, addressText(name, text, sizeof(text)));
     if (name && namelen >= 2 && *(const unsigned short *)name == AF_UNIX)
     {
-        const char *path = namelen > 2 ? (const char *)name + 2 : "";
-        log_info(">>> connect called: socket=%lld AF_UNIX path=%s", (long long)s, path);
-        // Linux sockaddr_un is not a Winsock address: connect() there returns WSAENETDOWN
-        // (10050). A missing socket file is ENOENT, which is what aksusbd's clients expect.
+        // Linux's sockaddr_un is not a Winsock address: connect() there returns WSAENETDOWN (10050). A missing
+        // socket file is ENOENT, which is what aksusbd's clients expect
         errno = 2; // ENOENT
-        log_info(">>> connect EXIT: returning -1 (ENOENT)");
+        log_info(">>> connect EXIT: AF_UNIX, returning -1 (ENOENT)");
         return -1;
     }
     struct sockaddr_in local;
-    const struct sockaddr *to = toServer(name, &local);
-    if (to && to->sa_family == AF_INET)
-        log_info(">>> connect called: socket=%lld to %s:%u", (long long)s, inet_ntoa(((const sockaddr_in *)to)->sin_addr),
-                 ntohs(((const sockaddr_in *)to)->sin_port));
-    else
-        log_info(">>> connect called: socket=%lld", (long long)s);
-    int ret = connect(s, to, namelen);
+    bindToLocalLink(s);
+    int ret = connect(s, toServer(name, &local), namelen);
     if (ret == SOCKET_ERROR)
     {
         // A non-blocking connect in progress is WSAEWOULDBLOCK on Windows, EINPROGRESS on Linux
@@ -536,10 +785,11 @@ extern "C" int bridgeConnect(SOCKET s, const struct sockaddr *name, int namelen)
     return ret;
 }
 
-extern "C" int bridgeBind(SOCKET s, const struct sockaddr *name, int namelen)
+extern "C" int bridgeBind(SOCKET fd, const struct sockaddr *name, int namelen)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> bind called: socket=%lld", (long long)s);
+    SOCKET s = gameSocket(fd);
+    char text[32];
+    log_info(">>> bind called: socket=%lld on %s", (long long)fd, addressText(name, text, sizeof(text)));
     struct sockaddr_in any;
     const struct sockaddr_in *in = (const struct sockaddr_in *)name;
     uint32_t own = ownAddress();
@@ -549,7 +799,38 @@ extern "C" int bridgeBind(SOCKET s, const struct sockaddr *name, int namelen)
         any.sin_addr.s_addr = htonl(INADDR_ANY);
         name = (const struct sockaddr *)&any;
     }
+    // The link on one PC: any address, or a broadcast one, is this copy's; another copy's is not this PC's, as on a
+    // network (Hummer binds to each cabinet's address, and keeps the one it gets)
+    uint32_t localLink = localLinkAddress();
+    if (localLink && in && in->sin_family == AF_INET && (ntohl(in->sin_addr.s_addr) >> 24) == 127 &&
+        in->sin_addr.s_addr != localLink && in->sin_addr.s_addr != htonl(INADDR_LOOPBACK) && !isLocalLinkBroadcast(name))
+    {
+        log_info(">>> bind EXIT: %s is another copy's address, the link on one PC", text);
+        errno = 99; // EADDRNOTAVAIL
+        return -1;
+    }
+    if (localLink && in && in->sin_family == AF_INET &&
+        (in->sin_addr.s_addr == htonl(INADDR_ANY) || isLocalLinkBroadcast(name)))
+    {
+        any = *in;
+        any.sin_addr.s_addr = localLink;
+        name = (const struct sockaddr *)&any;
+        log_info(">>> bind: on this copy's address, the link on one PC");
+    }
     int ret = bind(s, name, namelen);
+    // A UDP socket bound to a broadcast address (255.255.255.255, or a.b.c.255 as SIOCGIFBRDADDR gives it) receives
+    // that address's broadcasts on Linux; Windows refuses the address, and a socket bound to any address receives
+    // them: SEGA Race TV's main cabinet listens so for its sub cabinets' search
+    int type = 0, typeLength = sizeof(type);
+    if (ret == SOCKET_ERROR && WSAGetLastError() == WSAEADDRNOTAVAIL && in && in->sin_family == AF_INET &&
+        (in->sin_addr.s_addr == htonl(INADDR_BROADCAST) || (ntohl(in->sin_addr.s_addr) & 0xFF) == 0xFF) &&
+        getsockopt(s, SOL_SOCKET, SO_TYPE, (char *)&type, &typeLength) == 0 && type == SOCK_DGRAM)
+    {
+        any = *in;
+        any.sin_addr.s_addr = htonl(INADDR_ANY);
+        ret = bind(s, (const struct sockaddr *)&any, namelen);
+        log_info(">>> bind: %s is a broadcast address, bound to any address on its port instead", text);
+    }
     if (ret == SOCKET_ERROR)
     {
         errno = mapWSAErrorToErrno(WSAGetLastError());
@@ -558,10 +839,10 @@ extern "C" int bridgeBind(SOCKET s, const struct sockaddr *name, int namelen)
     return ret;
 }
 
-extern "C" int bridgeListen(SOCKET s, int backlog)
+extern "C" int bridgeListen(SOCKET fd, int backlog)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> listen called: socket=%lld, backlog=%d", (long long)s, backlog);
+    SOCKET s = gameSocket(fd);
+    log_info(">>> listen called: socket=%lld, backlog=%d", (long long)fd, backlog);
     int ret = listen(s, backlog);
     if (ret == SOCKET_ERROR)
     {
@@ -571,25 +852,32 @@ extern "C" int bridgeListen(SOCKET s, int backlog)
     return ret;
 }
 
-extern "C" SOCKET bridgeAccept(SOCKET s, struct sockaddr *addr, int *addrlen)
+extern "C" SOCKET bridgeAccept(SOCKET fd, struct sockaddr *addr, int *addrlen)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> accept ENTRY: socket=%lld (THIS MAY BLOCK!)", (long long)s);
-    SOCKET ret = accept(s, addr, addrlen);
-    if (ret == INVALID_SOCKET)
+    SOCKET s = gameSocket(fd);
+    log_info(">>> accept ENTRY: socket=%lld (THIS MAY BLOCK!)", (long long)fd);
+    SOCKET accepted = accept(s, addr, addrlen);
+    if (accepted == INVALID_SOCKET)
     {
         errno = mapWSAErrorToErrno(WSAGetLastError());
         return (SOCKET)-1;
     }
+    int ret = sharedSocketFdNew(accepted);
+    if (ret < 0)
+    {
+        closesocket(accepted);
+        errno = 24; // EMFILE
+        return (SOCKET)-1;
+    }
     fromThisPc(addr);
-    log_info(">>> accept EXIT: returning %lld (WSAError=%d)", (long long)ret, ret == INVALID_SOCKET ? WSAGetLastError() : 0);
-    return llSocketFd(ret);
+    log_info(">>> accept EXIT: returning %d", ret);
+    return (SOCKET)ret;
 }
 
-extern "C" int bridgeRecv(SOCKET s, char *buf, int len, int flags)
+extern "C" int bridgeRecv(SOCKET fd, char *buf, int len, int flags)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> recv ENTRY: socket=%lld, len=%d (THIS MAY BLOCK!)", (long long)s, len);
+    SOCKET s = gameSocket(fd);
+    log_info(">>> recv ENTRY: socket=%lld, len=%d (THIS MAY BLOCK!)", (long long)fd, len);
 
     if (flags & 0x40)
     {
@@ -605,10 +893,10 @@ extern "C" int bridgeRecv(SOCKET s, char *buf, int len, int flags)
     return ret;
 }
 
-extern "C" int bridgeSend(SOCKET s, const char *buf, int len, int flags)
+extern "C" int bridgeSend(SOCKET fd, const char *buf, int len, int flags)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> send called: socket=%lld, len=%d", (long long)s, len);
+    SOCKET s = gameSocket(fd);
+    log_info(">>> send called: socket=%lld, len=%d", (long long)fd, len);
 
     flags &= ~(0x4000 | 0x40);
 
@@ -621,40 +909,57 @@ extern "C" int bridgeSend(SOCKET s, const char *buf, int len, int flags)
     return ret;
 }
 
-extern "C" int bridgeRecvfrom(SOCKET s, char *buf, int len, int flags, struct sockaddr *from, int *fromlen)
+extern "C" int bridgeRecvfrom(SOCKET fd, char *buf, int len, int flags, struct sockaddr *from, int *fromlen)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> recvfrom ENTRY: socket=%lld, len=%d (THIS MAY BLOCK!)", (long long)s, len);
+    SOCKET s = gameSocket(fd);
+    log_info(">>> recvfrom ENTRY: socket=%lld, len=%d (THIS MAY BLOCK!)", (long long)fd, len);
+    sharedSigioPoll();
     if (flags & 0x40)
         flags &= ~0x40;
     int ret = recvfrom(s, buf, len, flags, from, fromlen);
+    char text[32];
     if (ret == SOCKET_ERROR)
     {
-        errno = mapWSAErrorToErrno(WSAGetLastError());
+        int wsaError = WSAGetLastError();
+        errno = mapWSAErrorToErrno(wsaError);
+        log_info(">>> recvfrom EXIT: returning %d (WSAError=%d)", ret, wsaError);
+        return ret;
     }
-    else
-        fromThisPc(from);
-    log_info(">>> recvfrom EXIT: returning %d", ret);
+    fromThisPc(from);
+    log_info(">>> recvfrom EXIT: returning %d from %s", ret, addressText(from, text, sizeof(text)));
     return ret;
 }
 
-extern "C" int bridgeSendto(SOCKET s, const char *buf, int len, int flags, const struct sockaddr *to, int tolen)
+extern "C" int bridgeSendto(SOCKET fd, const char *buf, int len, int flags, const struct sockaddr *to, int tolen)
 {
-    s = llFdSocket((int)s);
-    const struct sockaddr_in *in = (const struct sockaddr_in *)to;
-    if (in && tolen >= (int)sizeof(struct sockaddr_in) && in->sin_family == AF_INET)
-        log_info(">>> sendto called: socket=%lld, len=%d, to %s:%u", (long long)s, len, inet_ntoa(in->sin_addr),
-                 ntohs(in->sin_port));
-    else
-        log_info(">>> sendto called: socket=%lld, len=%d, family=%d", (long long)s, len, to ? to->sa_family : -1);
+    SOCKET s = gameSocket(fd);
+    log_info(">>> sendto called: socket=%lld, len=%d", (long long)fd, len);
+    sharedSigioPoll();
     flags &= ~(0x4000 | 0x40);
     struct sockaddr_in local;
-    int ret = sendto(s, buf, len, flags, toServer(to, &local), tolen);
+    bindToLocalLink(s);
+    int ret;
+    if (id4ServerBox(s, buf, len, to, &ret))
+        ;
+    else if (isLocalLinkBroadcast(to))
+    {
+        WSABUF buffer = {(ULONG)len, (CHAR *)buf};
+        ret = sendToLocalLink(s, &buffer, 1, flags, to);
+    }
+    else
+    {
+        struct sockaddr_in broadcast;
+        ret = sendto(s, buf, len, flags, toServer(toLanBroadcast(to, &broadcast), &local), tolen);
+    }
+    char text[32];
     if (ret == SOCKET_ERROR)
     {
-        errno = mapWSAErrorToErrno(WSAGetLastError());
+        int wsaError = WSAGetLastError();
+        errno = mapWSAErrorToErrno(wsaError);
+        log_info(">>> sendto EXIT: returning %d to %s (WSAError=%d)", ret, addressText(to, text, sizeof(text)), wsaError);
+        return ret;
     }
-    log_info(">>> sendto EXIT: returning %d", ret);
+    log_info(">>> sendto EXIT: returning %d to %s", ret, addressText(to, text, sizeof(text)));
     return ret;
 }
 
@@ -688,9 +993,9 @@ static bool msghdrToWsabuf(const LinuxMsghdr *msg, WSABUF *bufs, DWORD maxBufs)
     return true;
 }
 
-extern "C" int bridgeSendmsg(SOCKET s, const LinuxMsghdr *msg, int flags)
+extern "C" int bridgeSendmsg(SOCKET fd, const LinuxMsghdr *msg, int flags)
 {
-    s = llFdSocket((int)s);
+    SOCKET s = gameSocket(fd);
     WSABUF bufs[16];
     if (!msghdrToWsabuf(msg, bufs, 16))
     {
@@ -700,23 +1005,31 @@ extern "C" int bridgeSendmsg(SOCKET s, const LinuxMsghdr *msg, int flags)
     DWORD sent = 0;
     const struct sockaddr_in *to = (const struct sockaddr_in *)msg->msg_name;
     struct sockaddr_in local;
-    if (WSASendTo(s, bufs, msg->msg_iovlen, &sent, flags & ~(0x4000 | 0x40), toServer(msg->msg_name, &local),
-                  msg->msg_name ? (int)msg->msg_namelen : 0, NULL, NULL) == SOCKET_ERROR)
+    bindToLocalLink(s);
+    int ret;
+    if (isLocalLinkBroadcast((const struct sockaddr *)to))
+        ret = sendToLocalLink(s, bufs, msg->msg_iovlen, flags & ~(0x4000 | 0x40), (const struct sockaddr *)to);
+    else
+        ret = WSASendTo(s, bufs, msg->msg_iovlen, &sent, flags & ~(0x4000 | 0x40), toServer(msg->msg_name, &local),
+                        msg->msg_name ? (int)msg->msg_namelen : 0, NULL, NULL) == SOCKET_ERROR
+                  ? SOCKET_ERROR
+                  : (int)sent;
+    if (ret == SOCKET_ERROR)
     {
         int error = WSAGetLastError();
-        log_info(">>> sendmsg: socket=%lld to %s:%u failed (%d)", (long long)s, to ? inet_ntoa(to->sin_addr) : "-",
+        log_info(">>> sendmsg: socket=%lld to %s:%u failed (%d)", (long long)fd, to ? inet_ntoa(to->sin_addr) : "-",
                  to ? ntohs(to->sin_port) : 0, error);
         errno = mapWSAErrorToErrno(error);
         return -1;
     }
-    log_info(">>> sendmsg: socket=%lld to %s:%u, %lu bytes", (long long)s, to ? inet_ntoa(to->sin_addr) : "-",
-             to ? ntohs(to->sin_port) : 0, (unsigned long)sent);
-    return (int)sent;
+    log_info(">>> sendmsg: socket=%lld to %s:%u, %lu bytes", (long long)fd, to ? inet_ntoa(to->sin_addr) : "-",
+             to ? ntohs(to->sin_port) : 0, (unsigned long)ret);
+    return ret;
 }
 
-extern "C" int bridgeRecvmsg(SOCKET s, LinuxMsghdr *msg, int flags)
+extern "C" int bridgeRecvmsg(SOCKET fd, LinuxMsghdr *msg, int flags)
 {
-    s = llFdSocket((int)s);
+    SOCKET s = gameSocket(fd);
     WSABUF bufs[16];
     if (!msghdrToWsabuf(msg, bufs, 16))
     {
@@ -731,16 +1044,17 @@ extern "C" int bridgeRecvmsg(SOCKET s, LinuxMsghdr *msg, int flags)
     {
         int error = WSAGetLastError();
         if (error != WSAEWOULDBLOCK)
-            log_info(">>> recvmsg: socket=%lld failed (%d)", (long long)s, error);
+            log_info(">>> recvmsg: socket=%lld failed (%d)", (long long)fd, error);
         errno = mapWSAErrorToErrno(error);
         return -1;
     }
+    linkPeerLearn((const struct sockaddr_in *)msg->msg_name, bufs, msg->msg_iovlen, received);
     fromThisPc(msg->msg_name);
     const struct sockaddr_in *from = (const struct sockaddr_in *)msg->msg_name;
     unsigned long room = 0;
     for (uint32_t i = 0; i < msg->msg_iovlen && i < 16; i++)
         room += bufs[i].len;
-    log_info(">>> recvmsg: socket=%lld from %s:%u, %lu bytes (room %lu in %u, flags 0x%x)", (long long)s,
+    log_info(">>> recvmsg: socket=%lld from %s:%u, %lu bytes (room %lu in %u, flags 0x%x)", (long long)fd,
              from ? inet_ntoa(from->sin_addr) : "-", from ? ntohs(from->sin_port) : 0, (unsigned long)received, room,
              (unsigned)msg->msg_iovlen, (unsigned)flags);
     if (msg->msg_name)
@@ -751,10 +1065,10 @@ extern "C" int bridgeRecvmsg(SOCKET s, LinuxMsghdr *msg, int flags)
 }
 
 // Winsock's shutdown is __stdcall, the games call it as cdecl; SHUT_RD, SHUT_WR, SHUT_RDWR are SD_RECEIVE, SD_SEND, SD_BOTH
-extern "C" int bridgeShutdown(SOCKET s, int how)
+extern "C" int bridgeShutdown(SOCKET fd, int how)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> shutdown: socket=%lld, how=%d", (long long)s, how);
+    SOCKET s = gameSocket(fd);
+    log_info(">>> shutdown: socket=%lld, how=%d", (long long)fd, how);
     if (shutdown(s, how) == SOCKET_ERROR)
     {
         errno = mapWSAErrorToErrno(WSAGetLastError());
@@ -763,9 +1077,9 @@ extern "C" int bridgeShutdown(SOCKET s, int how)
     return 0;
 }
 
-extern "C" int bridgeGetsockname(SOCKET s, struct sockaddr *addr, int *addrlen)
+extern "C" int bridgeGetsockname(SOCKET fd, struct sockaddr *addr, int *addrlen)
 {
-    s = llFdSocket((int)s);
+    SOCKET s = gameSocket(fd);
     if (getsockname(s, addr, addrlen) == SOCKET_ERROR)
     {
         errno = mapWSAErrorToErrno(WSAGetLastError());
@@ -812,7 +1126,7 @@ static bool linuxSockopt(int &level, int &optname)
             case 34: optname = IP_MULTICAST_LOOP; break;
             case 35: // IP_ADD_MEMBERSHIP
             case 36: // IP_DROP_MEMBERSHIP
-                if (!ownAddress())
+                if (!ownAddress() && !sharedLocalLinkAddress())
                     return false;
                 optname = optname == 35 ? IP_ADD_MEMBERSHIP : IP_DROP_MEMBERSHIP;
                 break;
@@ -829,16 +1143,28 @@ struct LinuxTimeval
     int32_t sec, usec;
 };
 
-extern "C" int bridgeSetsockopt(SOCKET s, int level, int optname, const char *optval, int optlen)
+extern "C" int bridgeSetsockopt(SOCKET fd, int level, int optname, const char *optval, int optlen)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> setsockopt called: socket=%lld, level=%d, optname=%d", (long long)s, level, optname);
+    SOCKET s = gameSocket(fd);
+    log_info(">>> setsockopt called: socket=%lld, level=%d, optname=%d", (long long)fd, level, optname);
 
+    // IP_MTU_DISCOVER (Gaelco's link): Winsock has no such option (its 10 is IP_MULTICAST_TTL)
+    if (level == 0 && optname == 10)
+    {
+        log_info(">>> setsockopt EXIT: IP_MTU_DISCOVER taken");
+        return 0;
+    }
     if (!linuxSockopt(level, optname))
     {
         errno = mapWSAErrorToErrno(WSAENOPROTOOPT);
         log_info(">>> setsockopt EXIT: refused");
         return -1;
+    }
+    // The link on one PC: a group is joined by the copies' fan-out (sendToLocalLink), Winsock's loopback has none
+    if (sharedLocalLinkAddress() && level == 0 && (optname == IP_ADD_MEMBERSHIP || optname == IP_DROP_MEMBERSHIP))
+    {
+        log_info(">>> setsockopt EXIT: group taken, the link on one PC");
+        return 0;
     }
     DWORD dword;
     struct linger linger;
@@ -865,6 +1191,20 @@ extern "C" int bridgeSetsockopt(SOCKET s, int level, int optname, const char *op
         int interfaceIndex = optname == IP_MULTICAST_IF ? 0 : 1;
         if (ownAddress() && mreq[interfaceIndex] == ownAddress())
             mreq[interfaceIndex] = htonl(INADDR_ANY);
+        // A link between cabinets: the group on the PC's address in the game's /24, and its sends leaving there, not
+        // on whichever adapter Windows picks (a VPN's)
+        uint32_t lan = ownAddress() ? lanAddressOf(ownAddress()) : 0;
+        if (lan && mreq[interfaceIndex] == htonl(INADDR_ANY))
+        {
+            mreq[interfaceIndex] = lan;
+            if (optname == IP_ADD_MEMBERSHIP)
+                setsockopt(s, IPPROTO_IP, IP_MULTICAST_IF, (const char *)&lan, sizeof(lan));
+            char text[32];
+            struct sockaddr_in in = {};
+            in.sin_family = AF_INET;
+            in.sin_addr.s_addr = lan;
+            log_warn("Link: multicast on %s, this PC's address in the game's network", addressText(&in, text, sizeof(text)));
+        }
         optval = (const char *)mreq;
     }
     else if (level == 0 && (optname == IP_MULTICAST_LOOP || optname == IP_MULTICAST_TTL) && optval && optlen == 1)
@@ -883,10 +1223,10 @@ extern "C" int bridgeSetsockopt(SOCKET s, int level, int optname, const char *op
     return ret;
 }
 
-extern "C" int bridgeGetsockopt(SOCKET s, int level, int optname, char *optval, int *optlen)
+extern "C" int bridgeGetsockopt(SOCKET fd, int level, int optname, char *optval, int *optlen)
 {
-    s = llFdSocket((int)s);
-    log_info(">>> getsockopt called: socket=%lld, level=%d, optname=%d", (long long)s, level, optname);
+    SOCKET s = gameSocket(fd);
+    log_info(">>> getsockopt called: socket=%lld, level=%d, optname=%d", (long long)fd, level, optname);
 
     if (!linuxSockopt(level, optname))
     {

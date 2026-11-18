@@ -27,6 +27,7 @@
 #include <SDL3_ttf/SDL_ttf.h>
 
 #include "glxBridge.h"
+#include "pbufferEmu.h"
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
@@ -39,8 +40,6 @@
 
 extern uint32_t gId;
 extern int gGrp;
-
-SDL_Window *g_pbufWindow = NULL;
 
 #ifdef _WIN32
 // --------------------------------------------------------------------------
@@ -116,6 +115,9 @@ bool bridgeGlxMakeContextCurrent(Display *dpy, GLXDrawable drawable, GLXDrawable
 
     if (drawable == 0)
     { // Unbind context
+        // Let go of the pbuffer while a context is still current, otherwise glXGetCurrentDrawable keeps reporting it after the game unbound.
+        pbufferBindDrawable(0);
+
         if (makeSDLCurrent(NULL, NULL) < 0)
         {
             log_error("glXMakeContextCurrent failed to unbind context: %s\n", SDL_GetError());
@@ -125,6 +127,11 @@ bool bridgeGlxMakeContextCurrent(Display *dpy, GLXDrawable drawable, GLXDrawable
     }
     else if (drawable == 1)
     {
+        target_window = getSDLWindow();
+    }
+    else if (pbufferIsPbuffer(drawable))
+    {
+        // If the drawable is a pbuffer, we set the target window to the SDL window.
         target_window = getSDLWindow();
     }
     else
@@ -144,6 +151,9 @@ bool bridgeGlxMakeContextCurrent(Display *dpy, GLXDrawable drawable, GLXDrawable
         return 0;
     }
 
+    // Needs the context that just became current, so it belongs here.
+    pbufferBindDrawable(drawable);
+
     return 1;
 }
 
@@ -154,7 +164,7 @@ bool bridgeGlxMakeCurrent(Display *dpy, GLXDrawable drawable, GLXContext ctx)
 
 int bridgeGlxSwapInterval(int interval)
 {
-    return SDL_GL_SetSwapInterval(interval) ? 0 : 1;
+    return bridgeGlxSwapIntervalSGI(interval);
 }
 
 bool bridgeGlxQueryVersion(Display *dpy, int *major, int *minor)
@@ -203,6 +213,11 @@ GLXContext bridgeGlxGetCurrentContext()
 
 GLXDrawable bridgeGlxGetCurrentDrawable()
 {
+    // If the current drawable is the pbuffer, return it, otherwise return 1 for the window.
+    GLXDrawable pbuffer = pbufferGetCurrentDrawable();
+    if (pbuffer != 0)
+        return pbuffer;
+
     if (SDL_GL_GetCurrentWindow() == getSDLWindow())
         return 1;
     return (GLXDrawable)getSDLWindow();
@@ -254,50 +269,6 @@ XVisualInfo *bridgeGlxGetVisualFromFBConfig(Display *dpy, GLXFBConfig config)
     return bridgeGlxChooseVisual(dpy, 0, NULL);
 }
 
-GLXPbuffer bridgeGlxCreatePbuffer(Display *dpy, GLXFBConfig config, const int *attrib_list)
-{
-    int width = 0;
-    int height = 0;
-
-    if (attrib_list)
-    {
-        for (int i = 0; attrib_list[i] != 0; i += 2)
-        {
-            if (attrib_list[i] == GLX_PBUFFER_WIDTH)
-            {
-                width = attrib_list[i + 1];
-            }
-            if (attrib_list[i] == GLX_PBUFFER_HEIGHT)
-            {
-                height = attrib_list[i + 1];
-            }
-        }
-    }
-
-    if (width == 0)
-        width = 512;
-    if (height == 0)
-        height = 512;
-
-    log_debug("Creating fake pbuffer (hidden window) of size %dx%d\n", width, height);
-
-    g_pbufWindow = SDL_CreateWindow("Fake Pbuffer", width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | SDL_WINDOW_BORDERLESS);
-
-    if (!g_pbufWindow)
-    {
-        log_error("Failed to create hidden window for Pbuffer: %s\n", SDL_GetError());
-        return 0;
-    }
-
-    return (GLXPbuffer)g_pbufWindow;
-}
-
-void bridgeGlxDestroyPbuffer(Display *dpy, GLXPbuffer pbuf)
-{
-    if (pbuf)
-        SDL_DestroyWindow((SDL_Window *)pbuf);
-}
-
 // NV_vertex_array_range's memory (Gaelco's games): plain memory, the range itself ignored (glHooks.cpp)
 void *bridgeGlxAllocateMemoryNV(int size, float readFrequency, float writeFrequency, float priority)
 {
@@ -307,18 +278,6 @@ void *bridgeGlxAllocateMemoryNV(int size, float readFrequency, float writeFreque
 void bridgeGlxFreeMemoryNV(void *pointer)
 {
     free(pointer);
-}
-
-void bridgeGlxDestroyGLXPbufferSGIX(Display *dpy, GLXPbuffer pbuf)
-{
-    bridgeGlxDestroyPbuffer(dpy, pbuf);
-}
-
-GLXPbuffer bridgeGlxCreateGLXPbufferSGIX(Display *dpy, GLXFBConfig config, int width, int height, int *attrib_list)
-{
-    int pbufferAttribs[] = {
-        GLX_PBUFFER_WIDTH, width, GLX_PBUFFER_HEIGHT, height, GLX_PRESERVED_CONTENTS, true, GLX_LARGEST_PBUFFER, true, 0};
-    return bridgeGlxCreatePbuffer(dpy, config, pbufferAttribs);
 }
 
 GLXContext bridgeGlxCreateNewContext(Display *dpy, GLXFBConfig config, int render_type, GLXContext share_list, bool direct)
@@ -434,21 +393,98 @@ int bridgegluBuild2DMipmaps(unsigned int target, int internalFormat, int width, 
     return 0;
 }
 
-int bridgegluProject(double objX, double objY, double objZ, const double *model, const double *proj, const int *view, double* winX, double* winY, double* winZ)
+// GLU's matrices are column-major, as OpenGL's: out = m * in
+static void gluTransform(const double m[16], const double in[4], double out[4])
 {
-    log_trace("gluProject(objX=%f, objY=%f, objZ=%f) - STUB", objX, objY, objZ);
-    if (winX) *winX = 0.0;
-    if (winY) *winY = 0.0;
-    if (winZ) *winZ = 0.0;
+    for (int i = 0; i < 4; i++)
+        out[i] = m[i] * in[0] + m[4 + i] * in[1] + m[8 + i] * in[2] + m[12 + i] * in[3];
+}
+
+// r = a * b
+static void gluMultiply(const double a[16], const double b[16], double r[16])
+{
+    for (int column = 0; column < 4; column++)
+        for (int row = 0; row < 4; row++)
+            r[column * 4 + row] = a[row] * b[column * 4] + a[4 + row] * b[column * 4 + 1] + a[8 + row] * b[column * 4 + 2] +
+                                  a[12 + row] * b[column * 4 + 3];
+}
+
+// Gauss-Jordan with partial pivoting; 0 when m cannot be inverted
+static int gluInvert(const double m[16], double inverse[16])
+{
+    double a[4][8];
+    for (int row = 0; row < 4; row++)
+        for (int column = 0; column < 4; column++)
+        {
+            a[row][column] = m[column * 4 + row];
+            a[row][column + 4] = row == column ? 1.0 : 0.0;
+        }
+    for (int column = 0; column < 4; column++)
+    {
+        int pivot = column;
+        for (int row = column + 1; row < 4; row++)
+            if (fabs(a[row][column]) > fabs(a[pivot][column]))
+                pivot = row;
+        if (a[pivot][column] == 0.0)
+            return 0;
+        if (pivot != column)
+            for (int k = 0; k < 8; k++)
+            {
+                double t = a[column][k];
+                a[column][k] = a[pivot][k];
+                a[pivot][k] = t;
+            }
+        double scale = 1.0 / a[column][column];
+        for (int k = 0; k < 8; k++)
+            a[column][k] *= scale;
+        for (int row = 0; row < 4; row++)
+            if (row != column && a[row][column] != 0.0)
+            {
+                double factor = a[row][column];
+                for (int k = 0; k < 8; k++)
+                    a[row][k] -= factor * a[column][k];
+            }
+    }
+    for (int row = 0; row < 4; row++)
+        for (int column = 0; column < 4; column++)
+            inverse[column * 4 + row] = a[row][column + 4];
     return 1;
 }
-int bridgegluUnProject(double winX, double winY, double winZ, const double *model, const double *proj, const int *view, double* objX, double* objY, double* objZ)
+
+// Nirin's headlight (GetHeadLightMatrix, the light it projects on the road at night), its tail light trails and its
+// map: the point through the model and projection matrices, then the viewport, as GLU computes it
+int bridgegluProject(double objX, double objY, double objZ, const double *model, const double *proj, const int *view, double *winX,
+                     double *winY, double *winZ)
 {
-    log_trace("gluUnProject(winX=%f, winY=%f, winZ=%f) - STUB", winX, winY, winZ);
-    if (objX) *objX = 0.0;
-    if (objY) *objY = 0.0;
-    if (objZ) *objZ = 0.0;
-    return 1; 
+    double object[4] = {objX, objY, objZ, 1.0}, eye[4], clip[4];
+    gluTransform(model, object, eye);
+    gluTransform(proj, eye, clip);
+    if (clip[3] == 0.0)
+        return GL_FALSE;
+    for (int i = 0; i < 3; i++)
+        clip[i] = clip[i] / clip[3] * 0.5 + 0.5;
+    *winX = clip[0] * view[2] + view[0];
+    *winY = clip[1] * view[3] + view[1];
+    *winZ = clip[2];
+    return GL_TRUE;
+}
+
+int bridgegluUnProject(double winX, double winY, double winZ, const double *model, const double *proj, const int *view, double *objX,
+                       double *objY, double *objZ)
+{
+    double both[16], inverse[16];
+    gluMultiply(proj, model, both);
+    if (!gluInvert(both, inverse))
+        return GL_FALSE;
+    double window[4] = {(winX - view[0]) / view[2] * 2.0 - 1.0, (winY - view[1]) / view[3] * 2.0 - 1.0, winZ * 2.0 - 1.0, 1.0};
+    double object[4];
+    gluTransform(inverse, window, object);
+    if (object[3] == 0.0)
+        return GL_FALSE;
+    *objX = object[0] / object[3];
+    *objY = object[1] / object[3];
+    *objZ = object[2] / object[3];
+    return GL_TRUE;
 }
 
 #endif
@@ -457,8 +493,15 @@ void bridgeGlxSwapBuffers(Display *dpy, GLXDrawable drawable)
 {
     EmulatorConfig *config = getConfig();
 
+#ifdef _WIN32
+    // If drawable is pbuffer, we do not swap.
+    if (pbufferIsPbuffer(drawable))
+        return;
+#endif
+
     if (config->borderEnabled)
-        drawGameBorder(config->width, config->height, config->whiteBorderPercentage, config->blackBorderPercentage);
+        drawGameBorder(renderWidth ? renderWidth : config->width, renderHeight ? renderHeight : config->height,
+                       config->whiteBorderPercentage, config->blackBorderPercentage);
 
     if (p1CrossHairInitialized || p2CrossHairInitialized)
         renderCrosshairs();
@@ -472,6 +515,9 @@ void bridgeGlxSwapBuffers(Display *dpy, GLXDrawable drawable)
     SDL_GL_SwapWindow(getSDLWindow());
     blitAfterSwap();
 
+    /* Runs after the swap so the buffers it clears are the ones the new size got. */
+    refreshResizedDrawable();
+
     if (config->fpsLimiter)
         frameTiming();
 
@@ -483,7 +529,7 @@ void bridgeGlxSwapBuffers(Display *dpy, GLXDrawable drawable)
     fpsOverlayUpdateFps(localFps);
 
     if (gId == QUIZ_AXA_SBMS || gId == QUIZ_AXA_SBUR_LIVE)
-        mj4TouchHolding();
+        eloTouchHolding();
 }
 
 int bridgeGlxGetVideoSyncSGI(unsigned int *count)
@@ -518,8 +564,8 @@ GLXContext glXCreateContext(Display *dpy, XVisualInfo *vis, GLXContext shareList
     GLXContext (*_glXCreateContext)(Display *dpy, XVisualInfo *vis, GLXContext shareList, int direct) =
         dlsym(RTLD_NEXT, "glXCreateContext");
 
+    GLXContext ctx;
     static int ctxCnt = 0;
-    GLXContext ctx = NULL;
     if (ctxCnt == 0)
         ctx = (GLXContext)getSDLContext();
     else

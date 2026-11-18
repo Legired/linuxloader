@@ -1,15 +1,29 @@
 #include <glad/gl.h>
 #include <SDL3/SDL.h>
 #include <string.h>
+#include <ctype.h>
 #include <string>
+#include <windows.h>
 #include "glHooks.hpp"
+#include "../log/log.h"
 #include "../graphics/shaderPatches.h"
 #include "../patching/patchResolution.h"
 #include "../graphics/crossHair.h"
 #include "../graphics/blitStretching.h"
 #include "../config/config.h"
-#include "../log/log.h"
 
+extern "C" int gGrp;
+
+/* Intel's ARC Windows driver finishes compressed texture uploads on a worker thread.
+ * When Rambo streams its DXT3 textures, Rambo crashes. Adding glFinish fixes it */
+static void intelSyncTextureUpload()
+{
+    static int needed = -1;
+    if (needed < 0)
+        needed = getConfig()->GPUVendor == INTEL_GPU && gGrp == GROUP_RAMBO;
+    if (needed && glad_glFinish)
+        glad_glFinish();
+}
 
 extern "C" void __attribute__((cdecl)) wrap_glBegin(GLenum mode)
 {
@@ -486,7 +500,6 @@ extern "C" void __attribute__((cdecl)) wrap_glClientActiveTexture(GLenum texture
         glad_glClientActiveTexture(texture);
 }
 
-
 extern "C" void __attribute__((cdecl)) wrap_glNormalPointer(GLenum type, GLsizei stride, const GLvoid *pointer)
 {
     if (glad_glNormalPointer)
@@ -603,8 +616,12 @@ extern "C" void __attribute__((cdecl)) wrap_glTexCoord4f(GLfloat s, GLfloat t, G
 
 extern "C" void __attribute__((cdecl)) wrap_glTexParameterfv(GLenum target, GLenum pname, const GLfloat *params)
 {
-    if (glad_glTexParameterfv)
-        glad_glTexParameterfv(target, pname, params);
+    if (!glad_glTexParameterfv)
+        return;
+    // a wrap mode only (a border colour has four values)
+    const GLfloat edge = (GLfloat)GL_CLAMP_TO_EDGE;
+    bool clamp = params && params[0] == (GLfloat)GL_CLAMP && nvidiaClamp(pname, GL_CLAMP) != GL_CLAMP;
+    glad_glTexParameterfv(target, pname, clamp ? &edge : params);
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glPointParameterf(GLenum pname, GLfloat param)
@@ -635,6 +652,10 @@ extern "C" void __attribute__((cdecl)) wrap_glGenFramebuffersEXT(GLsizei n, GLui
 {
     if (glad_glGenFramebuffersEXT)
         glad_glGenFramebuffersEXT(n, framebuffers);
+
+    // Lets a log show whether the game's FBO names line up with the loader's own (see blitStretching.c)
+    for (GLsizei i = 0; framebuffers && i < n; i++)
+        log_info("glGenFramebuffersEXT: game got FBO %u, context %p", framebuffers[i], SDL_GL_GetCurrentContext());
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glBindFramebufferEXT(GLenum target, GLuint framebuffer)
@@ -671,14 +692,39 @@ extern "C" void __attribute__((cdecl)) wrap_glBindProgramARB(GLenum target, GLui
 
 extern "C" void __attribute__((cdecl)) wrap_glProgramStringARB(GLenum target, GLenum format, GLsizei len, const GLvoid *string)
 {
-    extern int gGrp;
     if (gGrp == GROUP_ID4_JAP || gGrp == GROUP_ID4_EXP || gGrp == GROUP_ID5) // Initial D: through its shader patches
     {
         gl_ProgramStringARB((int)target, (int)format, (int)len, (char *)string);
         return;
     }
-    if (glad_glProgramStringARB)
+    if (!glad_glProgramStringARB)
+        return;
+
+    // The game freads exactly ftell() bytes and passes that length without a terminator. Intel's
+    // igxe3icd32 driver ignores the length and reads up to a NUL, running off the end of the buffer.
+    static int intelDriver = -1;
+    if (intelDriver < 0)
+        intelDriver = GetModuleHandleA("igxe3icd32.dll") != NULL;
+
+    // Rambo fetches glProgramStringARB through glXGetProcAddress instead of importing it, so it
+    // cannot be detoured in patch.c like the other games; route it to the shader patcher here.
+    // gl_ProgramStringARB() measures the program with strlen(), so it needs the terminated copy too.
+    if (!intelDriver && gGrp != GROUP_RAMBO)
+    {
         glad_glProgramStringARB(target, format, len, string);
+        return;
+    }
+
+    char *copy = (char *)malloc((size_t)len + 1);
+    if (copy == NULL)
+        return;
+    memcpy(copy, string, (size_t)len);
+    copy[len] = '\0';
+    if (gGrp == GROUP_RAMBO)
+        gl_ProgramStringARB((int)target, (int)format, (int)len, copy);
+    else
+        glad_glProgramStringARB(target, format, len, copy);
+    free(copy);
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glProgramLocalParameter4fARB(GLenum target, GLuint index, GLfloat x, GLfloat y, GLfloat z,
@@ -755,10 +801,29 @@ extern "C" void __attribute__((cdecl)) wrap_glGetBufferParameteriv(GLenum target
         glad_glGetBufferParameteriv(target, pname, params);
 }
 
+// LL_ALLOCS=1: what the game gives the driver, textures and buffers, each 128 MB more said in the log
+extern "C" void glTally(const char *kind, size_t bytes)
+{
+    static const bool allocs = getenv("LL_ALLOCS") != NULL;
+    static volatile LONG64 total = 0, said = 0, kinds[3] = {0, 0, 0};
+    if (!allocs)
+        return;
+    int k = kind[0] == 'b' ? 0 : kind[0] == 'c' ? 1 : 2;
+    InterlockedExchangeAdd64(&kinds[k], (LONG64)bytes);
+    LONG64 now = InterlockedExchangeAdd64(&total, (LONG64)bytes) + (LONG64)bytes;
+    if (now - said >= (128 << 20))
+    {
+        said = now;
+        log_warn("GL: %lld MB given to the driver so far: buffers %lld, compressed textures %lld, textures %lld", (long long)(now >> 20),
+                 (long long)(kinds[0] >> 20), (long long)(kinds[1] >> 20), (long long)(kinds[2] >> 20));
+    }
+}
+
 extern "C" void __attribute__((cdecl)) wrap_glBufferData(GLenum target, GLsizeiptr size, const GLvoid *data, GLenum usage)
 {
     if (glad_glBufferData)
         glad_glBufferData(target, size, data, usage);
+    glTally("buffer", (size_t)size);
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glGenFramebuffers(GLsizei n, GLuint *framebuffers)
@@ -860,12 +925,152 @@ static bool deadHeatShaders()
     return gGrp == GROUP_DEAD_HEAT; // Maximum Heat 3D: the same engine
 }
 
+// --- Raw Thrills' g5 engine (Cruis'n Blast): its GLSL made acceptable to strict compilers (Mesa's, through Zink), the
+// fixes of aderumier's linuxloader fork (rawthrills.c, rtPatchShaderSource), written again here
+
+static bool rawThrillsShaders()
+{
+    return getConfig()->crc32 == CRUISN_BLAST;
+}
+
+static bool identChar(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+// "vecN name = { a, b }" -> "vecN name = vecN( a, b )"
+static void rtInitializerLists(std::string &src)
+{
+    static const char *const types[] = {"vec2",  "vec3",  "vec4",  "ivec2", "ivec3", "ivec4",
+                                        "uvec2", "uvec3", "uvec4", "bvec2", "bvec3", "bvec4"};
+    for (size_t brace = src.find('{'); brace != std::string::npos; brace = src.find('{', brace + 1))
+    {
+        size_t p = brace;
+        while (p > 0 && (src[p - 1] == ' ' || src[p - 1] == '\t'))
+            p--;
+        if (p == 0 || src[p - 1] != '=')
+            continue;
+        p--;
+        while (p > 0 && (src[p - 1] == ' ' || src[p - 1] == '\t'))
+            p--;
+        size_t nameEnd = p;
+        while (p > 0 && identChar(src[p - 1]))
+            p--;
+        if (p == nameEnd)
+            continue;
+        while (p > 0 && (src[p - 1] == ' ' || src[p - 1] == '\t'))
+            p--;
+        size_t typeEnd = p;
+        while (p > 0 && identChar(src[p - 1]))
+            p--;
+        std::string type = src.substr(p, typeEnd - p);
+        size_t close = src.find('}', brace);
+        if (close == std::string::npos || src.find('{', brace + 1) < close)
+            continue;
+        bool vector = false;
+        for (const char *t : types)
+            vector = vector || type == t;
+        if (!vector)
+            continue;
+        src[close] = ')';
+        src.replace(brace, 1, type + "(");
+    }
+}
+
+static bool rtSamplerArray(const std::string &src)
+{
+    for (size_t p = src.find("uniform sampler"); p != std::string::npos; p = src.find("uniform sampler", p + 1))
+    {
+        size_t end = src.find_first_of(";\n", p), bracket = src.find('[', p);
+        if (bracket != std::string::npos && bracket < end)
+            return true;
+    }
+    return false;
+}
+
+static bool rtTexCoordIndexed(const std::string &src)
+{
+    for (size_t p = src.find("gl_TexCoord["); p != std::string::npos; p = src.find("gl_TexCoord[", p + 1))
+    {
+        size_t i = p + 12;
+        while (i < src.size() && src[i] == ' ')
+            i++;
+        if (i < src.size() && (src[i] < '0' || src[i] > '9'))
+            return true;
+    }
+    return false;
+}
+
+template <typename Char> static std::string rawThrillsSource(GLsizei count, Char *const *string, const GLint *length)
+{
+    std::string src;
+    for (GLsizei i = 0; i < count; i++)
+        if (string[i])
+            src.append(string[i], length && length[i] >= 0 ? (size_t)length[i] : strlen(string[i]));
+    rtInitializerLists(src);
+    // A sampler array indexed by a variable: GLSL 1.20 needs ARB_gpu_shader5 for it
+    size_t version = src.find("#version");
+    if (version != std::string::npos && rtSamplerArray(src) && src.find("GL_ARB_gpu_shader5") == std::string::npos)
+    {
+        size_t line = src.find('\n', version);
+        if (line != std::string::npos)
+            src.insert(line + 1, "#extension GL_ARB_gpu_shader5 : enable\n");
+    }
+    // The bloom output declared "out" beside gl_FragData, which cannot be mixed: a plain global
+    size_t bloom = src.find("out vec4 out_Bloom;");
+    if (bloom != std::string::npos && src.find("gl_FragData") != std::string::npos)
+        src.replace(bloom, 4, "    ");
+    if (src.find("#version") == std::string::npos)
+        src.insert(0, rtTexCoordIndexed(src) ? "#version 120\nvarying vec4 gl_TexCoord[gl_MaxTextureCoords];\n" : "#version 120\n");
+    return src;
+}
+
+// A local declared without a value ("    vec4 ret;") gets zero, as NVIDIA's compiler of the time left it: Nirin's
+// map_3rd_pass.frag adds to such a vec4 (getNeonColor) and returns it untouched where no neon light falls, which
+// today's compilers leave undefined. Indented lines only (the globals have their qualifiers), not in a source with a
+// struct (its members cannot have a value).
+static void zeroLocals(std::string &source)
+{
+    if (source.find("struct") != std::string::npos)
+        return;
+    static const char *const types[] = {"float", "vec2", "vec3", "vec4", "int", "ivec2", "ivec3", "ivec4"};
+    size_t start = 0;
+    while (start < source.size())
+    {
+        size_t end = source.find('\n', start);
+        if (end == std::string::npos)
+            end = source.size();
+        size_t p = source.find_first_not_of(" \t", start);
+        for (const char *type : types)
+        {
+            size_t length = strlen(type);
+            if (p == start || p + length >= end || source.compare(p, length, type) != 0 || !isblank((unsigned char)source[p + length]))
+                continue;
+            size_t name = source.find_first_not_of(" \t", p + length);
+            size_t nameEnd = name;
+            while (nameEnd < end && (isalnum((unsigned char)source[nameEnd]) || source[nameEnd] == '_'))
+                nameEnd++;
+            size_t semicolon = source.find_first_not_of(" \t", nameEnd);
+            if (nameEnd == name || isdigit((unsigned char)source[name]) || semicolon >= end || source[semicolon] != ';')
+                break;
+            std::string zero = strcmp(type, "float") == 0 ? " = 0.0"
+                               : strcmp(type, "int") == 0 ? " = 0"
+                                                          : std::string(" = ") + type + (type[0] == 'i' ? "(0)" : "(0.0)");
+            source.insert(nameEnd, zero);
+            end += zero.size();
+            break;
+        }
+        start = end + 1;
+    }
+}
+
 static std::string deadHeatSource(GLsizei count, const char *const *strings, const GLint *lengths)
 {
     std::string source;
     for (GLsizei i = 0; i < count; i++)
         if (strings[i])
             source.append(strings[i], lengths && lengths[i] >= 0 ? (size_t)lengths[i] : strlen(strings[i]));
+    zeroLocals(source);
     std::string texCoord = source.find("vec4 gl_TexCoord") == std::string::npos ? "varying vec4 gl_TexCoord[8];\n" : "";
     size_t version = source.find("#version");
     if (version == std::string::npos)
@@ -889,6 +1094,13 @@ extern "C" void __attribute__((cdecl)) wrap_glShaderSource(GLuint shader, GLsize
 {
     if (!glad_glShaderSource)
         return;
+    if (rawThrillsShaders())
+    {
+        std::string source = rawThrillsSource(count, string, length);
+        const GLchar *text = source.c_str();
+        glad_glShaderSource(shader, 1, &text, NULL);
+        return;
+    }
     if (deadHeatShaders())
     {
         std::string source = deadHeatSource(count, string, length);
@@ -901,8 +1113,23 @@ extern "C" void __attribute__((cdecl)) wrap_glShaderSource(GLuint shader, GLsize
 
 extern "C" void __attribute__((cdecl)) wrap_glCompileShader(GLuint shader)
 {
-    if (glad_glCompileShader)
-        glad_glCompileShader(shader);
+    if (!glad_glCompileShader)
+        return;
+    glad_glCompileShader(shader);
+    // The driver's reasons for the first shaders it refuses, in the log
+    static int logged = 0;
+    GLint compiled = 1;
+    if (logged < 6 && glad_glGetShaderiv && glad_glGetShaderInfoLog)
+    {
+        glad_glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+        if (!compiled)
+        {
+            char info[600] = "";
+            glad_glGetShaderInfoLog(shader, sizeof(info), NULL, info);
+            log_warn("GLSL: shader %u not compiled: %s", shader, info);
+            logged++;
+        }
+    }
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glGetShaderiv(GLuint shader, GLenum pname, GLint *params)
@@ -949,8 +1176,23 @@ extern "C" void __attribute__((cdecl)) wrap_glAttachShader(GLuint program, GLuin
 
 extern "C" void __attribute__((cdecl)) wrap_glLinkProgram(GLuint program)
 {
-    if (glad_glLinkProgram)
-        glad_glLinkProgram(program);
+    if (!glad_glLinkProgram)
+        return;
+    glad_glLinkProgram(program);
+    // The driver's reasons for the first programs it refuses, in the log
+    static int logged = 0;
+    if (logged < 6 && glad_glGetProgramiv && glad_glGetProgramInfoLog)
+    {
+        GLint linked = 1;
+        glad_glGetProgramiv(program, GL_LINK_STATUS, &linked);
+        if (!linked)
+        {
+            char info[600] = "";
+            glad_glGetProgramInfoLog(program, sizeof(info), NULL, info);
+            log_warn("GLSL: program %u not linked: %s", program, info);
+            logged++;
+        }
+    }
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glGetProgramiv(GLuint program, GLenum pname, GLint *params)
@@ -1108,7 +1350,7 @@ extern "C" void __attribute__((cdecl)) wrap_glVertexAttribPointer(GLuint index, 
 extern "C" void __attribute__((cdecl)) wrap_glTexParameterf(GLenum target, GLenum pname, GLfloat param)
 {
     if (glad_glTexParameterf)
-        glad_glTexParameterf(target, pname, param);
+        glad_glTexParameterf(target, pname, param == (GLfloat)GL_CLAMP ? (GLfloat)nvidiaClamp(pname, GL_CLAMP) : param);
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glInterleavedArrays(GLenum format, GLsizei stride, const GLvoid *pointer)
@@ -1200,7 +1442,7 @@ extern "C" void __attribute__((cdecl)) wrap_glCopyTexSubImage2D(GLenum target, G
                                                                 GLsizei width, GLsizei height)
 {
     if (glad_glCopyTexSubImage2D)
-        glad_glCopyTexSubImage2D(target, level, xoffset, yoffset, x, y, width, height);
+        bridgeglCopyTexSubImage2D(target, level, xoffset, yoffset, x, y, width, height);
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glBufferDataARB(GLenum target, GLsizeiptrARB size, const GLvoid *data, GLenum usage)
@@ -1308,6 +1550,13 @@ extern "C" void __attribute__((cdecl)) wrap_glShaderSourceARB(GLhandleARB shader
 {
     if (!glad_glShaderSourceARB)
         return;
+    if (rawThrillsShaders())
+    {
+        std::string source = rawThrillsSource(count, string, length);
+        const GLcharARB *text = source.c_str();
+        glad_glShaderSourceARB(shader, 1, &text, NULL);
+        return;
+    }
     if (deadHeatShaders())
     {
         std::string source = deadHeatSource(count, string, length);
@@ -1425,6 +1674,12 @@ extern "C" void __attribute__((cdecl)) wrap_glBlendEquationSeparateEXT(GLenum mo
 {
     if (glad_glBlendEquationSeparateEXT)
         glad_glBlendEquationSeparateEXT(modeRGB, modeAlpha);
+}
+
+extern "C" void __attribute__((cdecl)) wrap_glBlendEquationSeparate(GLenum modeRGB, GLenum modeAlpha)
+{
+    if (glad_glBlendEquationSeparate)
+        glad_glBlendEquationSeparate(modeRGB, modeAlpha);
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glGenRenderbuffersEXT(GLsizei n, GLuint *renderbuffers)
@@ -1561,11 +1816,11 @@ extern "C" void __attribute__((cdecl)) wrap_glColor4dv(const GLdouble *v)
         glad_glColor4dv(v);
 }
 
-extern "C" GLint __attribute__((cdecl)) wrap_glGetUniformLocationARB(GLint program, const GLchar *name)
+extern "C" GLint __attribute__((cdecl)) wrap_glGetUniformLocationARB(GLhandleARB program, const GLcharARB *name)
 {
     if (glad_glGetUniformLocationARB)
         return glad_glGetUniformLocationARB(program, name);
-    return (GLint)0;
+    return -1;
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glUniform1fvARB(GLint location, GLsizei count, const GLfloat *value)
@@ -1956,7 +2211,12 @@ extern "C" void __attribute__((cdecl)) wrap_glCompressedTexImage2DARB(GLenum tar
                                                                       GLsizei height, GLint border, GLsizei imageSize, const void *data)
 {
     if (glad_glCompressedTexImage2DARB)
+    {
         glad_glCompressedTexImage2DARB(target, level, internalformat, width, height, border, imageSize, data);
+        glTally("compressed texture", (size_t)imageSize);
+        intelSyncTextureUpload();
+        gsevoBleedAlpha(target, level, internalformat, width, height);
+    }
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glTexSubImage2D(GLenum target, GLint level, GLint xoffset, GLint yoffset, GLsizei width,
@@ -1978,7 +2238,12 @@ extern "C" void __attribute__((cdecl)) wrap_glCompressedTexImage2D(GLenum target
                                                                    GLsizei height, GLint border, GLsizei imageSize, const void *data)
 {
     if (glad_glCompressedTexImage2D)
+    {
         glad_glCompressedTexImage2D(target, level, internalformat, width, height, border, imageSize, data);
+        glTally("compressed texture", (size_t)imageSize);
+        intelSyncTextureUpload();
+        gsevoBleedAlpha(target, level, internalformat, width, height);
+    }
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glTexImage1D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLint border,
@@ -2140,10 +2405,23 @@ extern "C" void __attribute__((cdecl)) wrap_glGenerateMipmapEXT(GLenum target)
     if (glad_glGenerateMipmapEXT)
         glad_glGenerateMipmapEXT(target);
 }
+
+extern "C" void __attribute__((cdecl)) wrap_glGetActiveUniformARB(GLhandleARB program, GLuint index, GLsizei maxLength, GLsizei *length, GLint *size, GLenum *type, GLcharARB *name)
+{
+    if (glad_glGetActiveUniformARB)
+        glad_glGetActiveUniformARB(program, index, maxLength, length, size, type, name);
+}
+
 extern "C" void __attribute__((cdecl)) wrap_glTexCoord2d(GLdouble u, GLdouble v)
 {
     if (glad_glTexCoord2d)
         glad_glTexCoord2d(u, v);
+}
+
+extern "C" void __attribute__((cdecl)) wrap_glVertexAttrib3fvARB(GLuint index, const GLfloat *v)
+{
+    if (glad_glVertexAttrib3fvARB)
+        glad_glVertexAttrib3fvARB(index, v);
 }
 
 extern "C" void __attribute__((cdecl)) wrap_glBufferSubData(GLenum target, GLintptr offset, GLsizeiptr size, const GLvoid *data)
@@ -2430,6 +2708,8 @@ void *GLHooks_GetProcAddress(const char *procName)
         return (void *)&wrap_glBlendEquationEXT;
     if (strcmp(procName, "glBlendEquationSeparateEXT") == 0)
         return (void *)&wrap_glBlendEquationSeparateEXT;
+    if (strcmp(procName, "glBlendEquationSeparate") == 0)
+        return (void *)&wrap_glBlendEquationSeparate;
     if (strcmp(procName, "glBlendFunc") == 0)
         return (void *)&wrap_glBlendFunc;
     if (strcmp(procName, "glBlendFuncSeparate") == 0)
@@ -3023,9 +3303,15 @@ void *GLHooks_GetProcAddress(const char *procName)
     if (strcmp(procName, "glMultMatrixd") == 0)
         return (void *)&wrap_glMultMatrixd;
     if (strcmp(procName, "glGenerateMipmapEXT") == 0)
-        return (void *)&wrap_glGenerateMipmapEXT;        
+        return (void *)&wrap_glGenerateMipmapEXT;
+
+    // Hummer
+    if (strcmp(procName, "glGetActiveUniformARB") == 0)
+        return (void *)&wrap_glGetActiveUniformARB;
     if (strcmp(procName, "glBufferSubData") == 0)
         return (void *)&wrap_glBufferSubData;
+    if (strcmp(procName, "glVertexAttrib3fvARB") == 0)
+        return (void *)&wrap_glVertexAttrib3fvARB;
     if (strcmp(procName, "glTexCoord2d") == 0)
         return (void *)&wrap_glTexCoord2d;
     if (strcmp(procName, "glLoadMatrixd") == 0)

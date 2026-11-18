@@ -153,7 +153,7 @@ void initCrossHairs()
     if (!testMode && gId != PRIMEVAL_HUNT_SBPP)
         startPollingThread();
 
-    textureIdIdxAdjust = p1CrossHairInitialized + p2CrossHairInitialized;
+    textureIdIdxAdjust = (crossHair[0].texture != 0) + (crossHair[1].texture != 0);
 }
 
 int loadCrosshairImage(int player, const char *filepath)
@@ -198,27 +198,27 @@ int loadCrosshairImage(int player, const char *filepath)
     crossHair[player].vao = 0;
     crossHair[player].vbo = 0;
 
-    if (gId == GHOST_SQUAD_EVOLUTION_SBNJ)
-    {
-        GLuint tex;
-        glad_glGenTextures(1, &tex);
-        glad_glBindTexture(GL_TEXTURE_2D, tex);
-        glad_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glad_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glad_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glad_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glad_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, crossHair[player].surface->w, crossHair[player].surface->h, 0, GL_RGBA,
-                          GL_UNSIGNED_BYTE, crossHair[player].surface->pixels);
+    /* Take the texture id now, not on first draw: textureIdIdxAdjust is counted once at init,
+     * so the loader's ids have to be taken before the game creates its own. */
+    GLuint tex = 0;
+    glad_glGenTextures(1, &tex);
+    glad_glBindTexture(GL_TEXTURE_2D, tex);
+    glad_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glad_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glad_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glad_glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glad_glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, crossHair[player].surface->w, crossHair[player].surface->h, 0, GL_RGBA,
+                      GL_UNSIGNED_BYTE, crossHair[player].surface->pixels);
 
-        SDL_DestroySurface(crossHair[player].surface);
+    SDL_DestroySurface(crossHair[player].surface);
+    crossHair[player].surface = NULL;
 
-        crossHair[player].width = getConfig()->customCrossHairWidth;
-        crossHair[player].height = getConfig()->customCrossHairHeight;
-        crossHair[player].texture = tex;
+    crossHair[player].width = getConfig()->customCrossHairWidth;
+    crossHair[player].height = getConfig()->customCrossHairHeight;
+    crossHair[player].texture = tex;
 
-        /* Create VAO/VBO geometry — needed for shader-based rendering */
-        createCrosshairGeometry(&crossHair[player]);
-    }
+    /* Create VAO/VBO geometry — needed for shader-based rendering */
+    createCrosshairGeometry(&crossHair[player]);
 
     return 1;
 }
@@ -463,6 +463,13 @@ static void *gsevoPollingThreadFunc(void *arg)
     return NULL;
 }
 
+// Player modes (CPlayer +0x38): 3 game, 4 hold (cutscenes), 5 select, 6 event.
+// Rambo's scripted aiming (the bow shot at the helicopter) runs in event mode.
+static bool playerModeShowsCrosshair(uint8_t mode)
+{
+    return mode == 3 || mode == 5 || (gGrp == GROUP_RAMBO && mode == 6);
+}
+
 static void *pollingThreadFunc(void *arg)
 {
     PollingArgs *args = (PollingArgs *)arg;
@@ -508,19 +515,13 @@ static void *pollingThreadFunc(void *arg)
                     if (*p1ModeAddress != 0x0)
                     {
                         uint8_t *p1Mode = *(uint8_t **)p1ModeAddress + 0x38;
-                        if (*p1Mode == 3 || *p1Mode == 5)
-                            crossHair[0].visible = true;
-                        else
-                            crossHair[0].visible = false;
+                        crossHair[0].visible = playerModeShowsCrosshair(*p1Mode);
                     }
 
                     if (*p2ModeAddress != 0x0)
                     {
                         uint8_t *p2Mode = *(uint8_t **)p2ModeAddress + 0x38;
-                        if (*p2Mode == 3 || *p2Mode == 5)
-                            crossHair[1].visible = true;
-                        else
-                            crossHair[1].visible = false;
+                        crossHair[1].visible = playerModeShowsCrosshair(*p2Mode);
                     }
                 }
             }

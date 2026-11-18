@@ -121,7 +121,11 @@ The value for each key is a comma-separated list of physical input strings. Here
 
 - **Example** : KEY_A, KEY_Space, KEY_ArrowUp 
 
-- **Note** : The name is the SDL Scancode Name, not necessarily the character on the key. 
+- **Note** : The name is the SDL Scancode Name, not necessarily the character on the key. Names with spaces can also be written with _ (e.g. KEY_Left_Shift). 
+
+- **Numpad** : KEY_KP_0 to KEY_KP_9, KEY_KP_PLUS, KEY_KP_MINUS, KEY_KP_MULTIPLY, KEY_KP_DIVIDE, KEY_KP_PERIOD, KEY_KP_COMMA, KEY_KP_ENTER, KEY_KP_EQUALS 
+
+- Unknown names are ignored and reported in the log. 
 
 ## **Mouse** 
 
@@ -147,7 +151,9 @@ The value for each key is a comma-separated list of physical input strings. Here
 
    - JOY<N>_AXIS_<AxisNumber> (e.g., JOY0_AXIS_0) 
 
-   - GC<N>_AXIS_<AxisName> (e.g., GC0_AXIS_LEFTX, GC0_AXIS_TRIGGERRIGHT) 
+   - GC<N>_AXIS_<AxisName> (e.g., GC0_AXIS_LEFTX, GC0_AXIS_RIGHTTRIGGER). The axis names are LEFTX, LEFTY, RIGHTX, RIGHTY, LEFTTRIGGER and RIGHTTRIGGER. 
+
+   - Triggers are axes, not buttons: use GC0_AXIS_RIGHTTRIGGER, not GC0_BUTTON_RIGHTTRIGGER. When a trigger is mapped to a button it works as a button press (e.g. P1_Button3 = GC0_AXIS_RIGHTTRIGGER). 
 
 ## **Axis Suffixes (for JOY and GC axes)** 
 
@@ -164,6 +170,41 @@ You can add suffixes to an axis string to change its behavior:
 - _INVERTED: Reverses the direction of an analog axis. 
 
    - **Example** : Throttle = GC0_AXIS_RIGHTY_INVERTED 
+
+- _POSITIVE_SIDE / _NEGATIVE_SIDE: A pedal whose axis rests at its centre and moves to one end when pressed (two pedals sharing one axis, some wheel drivers, vJoy). The pedal reads 0 at rest in the centre and 1 at that side's end; the other side counts as released. 
+
+   - **Example** : P1_Gas = JOY0_AXIS_1_NEGATIVE_SIDE, P1_Brake = JOY0_AXIS_2_NEGATIVE_SIDE 
+
+## **Pedals** 
+
+Without a controls.ini, a joystick's pedals are those of BackForceFeeder's vJoy device on the cabinets: gas on Y-, brake on Z- (P1_Gas = JOY0_AXIS_1_NEGATIVE_SIDE, P1_Brake = JOY0_AXIS_2_NEGATIVE_SIDE), each resting in the middle of its axis and pressed towards its minimum. Other wheels need their pedals mapped on the Controls page (Tab, in game). 
+
+Mapping a pedal there takes its axis mode from where the pedal rests when you click Map, then from the way you press it: 
+
+- resting at the axis's bottom: the whole axis (JOY0_AXIS_2); 
+
+- resting at its top: _INVERTED; 
+
+- resting in its middle: _POSITIVE_SIDE or _NEGATIVE_SIDE, the side it went to. 
+
+So keep the pedals released when you click Map, then press the pedal fully. The Gas and Brake bars show each pedal as its binding reads it: 0 % released, 100 % pressed. If a bar does not, map the pedal again, or set the suffix by hand: about 50 % at rest calls for _POSITIVE_SIDE or _NEGATIVE_SIDE, 100 % at rest for _INVERTED. Some drivers report an axis at 0 until it first moves: press and release the pedals once before mapping them. 
+
+- The car moves or brakes at rest whatever the axis: the default file also binds the keyboard's Up and Down arrows to P1_Gas_Digital and P1_Brake_Digital, and a program that turns joystick moves into keys (a front end, JoyToKey, a wheel's software) can hold them down. Remove those two keyboard bindings, or stop that program. 
+
+Then calibrate the wheel and the pedals in the game's own test menu when it has one (OutRun 2: CALIBRATION SETTING): a game's saved calibration, from another emulator, can take the released pedals for pressed. 
+
+## **The Controls page (Tab)** 
+
+A device's page (Map, beside the device) lists the game's actions with that device's inputs. Each row has: 
+
+- **Map**: the next input of the device replaces its inputs for the action. 
+- **Add**: the next input of the device joins its inputs for the action, once (two keys on one action, for example). Greyed until the device has one there. 
+- **Unmap**: the device's inputs for the action are removed. 
+- **Default**: the device's inputs for the action go back to those of a new controls.ini; its tooltip shows them. Greyed when they already are. 
+
+Reset... does Default for every row. In every case the other devices' inputs on the row stay. 
+
+In game, **What the game gets** shows, under Devices, each input as the game's board reads it, whatever the bindings: an analogue channel as a gauge with its count (the steering's centre is the gauge's middle), a button as pressed or -, the coins counted. A bar moving on the device's page but not there means the game does not get that input. 
 
 ## **Example** 
 

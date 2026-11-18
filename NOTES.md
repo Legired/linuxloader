@@ -45,7 +45,7 @@ Légende : ✅ fait et vérifié · 🔄 en cours · ⏳ à faire · ⚠️ fait
 | 34 | 20/10 | Taches noires d'Initial D 4 | ✅ normales : des feuilles mortes qui volent (effet d'automne) |
 | 35 | 20/10 | OutRun : « DRIVE BOARD FAULT DETECTED (2) OVERCURRENT ALARM » en démo | ✅ la carte servo émulée renvoyait parfois un octet jamais écrit ; elle renvoie maintenant sa dernière réponse. Vu 43 valeurs parasites en 2 min avant la correction |
 | 36 | 20/10 | Le bouton Test n'ouvre pas le menu de service ; les autres jeux en ont-ils un ? | ✅ comme segaboot sur une borne : le jeu qui quitte après Test lance son mode test (`JenTest` pour OutRun, `-t` pour les autres), et quitter le menu relance le jeu. Menus vus : OutRun, SRTV, Hummer, Initial D 4 ; R-Tuned : deux fonctions GL d'arrêt manquaient, corrigé |
-| 37 | 20/10 | Charger Dead Heat | 🔄 jeu Namco ES1, pas Lindbergh : SDL 1.2, dongle HASP, ~20 fonctions système à ajouter ; étude ci-dessous ; en attente : les menus Lindbergh d'abord, puis l'inventaire des jeux Linux de racecab1 |
+| 37 | 20/10 | Charger Dead Heat | ✅ jeu Namco ES1, pas Lindbergh (SDL 1.2, ~20 fonctions système ajoutées) ; jouable depuis les demandes 42 et 47, course en MinGW et MSVC à la demande 95 |
 | 38 | 21/10 | Boutons vJoy pour tester sans clavier (Coin, Test, Service, Start, vue 1, vue 2...) | ✅ `controls.ini` de `build-mingw` et `build-msvc/Release`, clavier gardé |
 | 39 | 21/10 | Mode agent : rendu capturable, télémétrie, image par image, comme sm2-emu et Supermodel | ✅ `--agent` / `--agent-show`, protocole de sm2-emu ; client `scripts/agent/llagent.py` |
 | 40 | 21/10 | Finir les menus de service, essayer le mode agent dans tous les jeux avec captures | ✅ menus : sortie du test et job du picker vérifiés ; agent : les 5 jeux, du démarrage au choix de la voiture |
@@ -63,15 +63,15 @@ Légende : ✅ fait et vérifié · 🔄 en cours · ⏳ à faire · ⚠️ fait
 | 52 | 21/10 | Lancer les jeux depuis le partage de racecab1 (question de la session « Image borne ») | ✅ possible en lecture : Dead Heat lancé depuis `\\racecab1\C\racecab\Games`, rien d'écrit sur la borne ; mais démarrage en 100 s au lieu de 11 s et démo saccadée (données lues par le réseau) |
 | 53 | 21/10 | Dossier d'écriture pour UWF : tout en lecture seule sauf un dossier, réglages, NVRAM et fichiers des jeux en overlay ; même spécification pour sm2-emu, Supermodel et Flycast | ⚠️ linuxloader : `--write-dir` / `[Paths] WRITE_DIR`, essayé avec OutRun et Dead Heat (dossiers des jeux intacts) ; spécification envoyée aux trois sessions ; sm2-emu et Supermodel l'ont faite (non commitée) ; Flycast sans réponse |
 | 54 | 21/10 | Initial D 5 ne freine pas (signalé par un joueur) : le copier et l'essayer | ✅ copié dans `games/initiald5` ; le frein marche dans le loader : le défaut vient sans doute de la version, de la manette ou du `controls.ini` du joueur (à lui demander) |
-| 55 | 21/10 | Quels autres jeux non protégés peuvent passer par le linuxloader (question à la session « Image borne ») | ✅ six : Initial D 4 Export (traduction FR), Maximum Heat 3D, Dead Heat Riders, Ring Riders, Tokyo Cop, Gaelco Championship Tuning Race ; copiés de racecab1 dans `games/` |
-| 56 | 21/10 | Les faire tous, dans l'ordre | ✅ cinq jouables (ID4 FR, Maximum Heat 3D, Ring Riders, Tokyo Cop, Gaelco Tuning) ; Dead Heat Riders s'arrête sur sa clé HASP USB (« DONGLE ERROR 1 ») : contournement à décider ; détail dans `BILAN.md` |
+| 55 | 21/10 | Quels autres jeux peuvent passer par le linuxloader (question à la session « Image borne ») | ✅ six : Initial D 4 Export (traduction FR), Maximum Heat 3D, Dead Heat Riders, Ring Riders, Tokyo Cop, Gaelco Championship Tuning Race ; copiés de racecab1 dans `games/` |
+| 56 | 21/10 | Les faire tous, dans l'ordre | ✅ cinq jouables (ID4 FR, Maximum Heat 3D, Ring Riders, Tokyo Cop, Gaelco Tuning) ; Dead Heat Riders fini à la demande 77 ; détail dans `BILAN.md` |
 | 57 | 21/10 | Creuser Initial D 4 FR (écran « Card Stocker Cleaning », image décalée) | ✅ les deux corrigés, démo en français plein écran (voir journal) |
 | 58 | 21/10 | Tester aussi les autres nouveaux jeux | ✅ voir 56 |
 | 59 | 22/10 | Continuer avec les autres jeux | ✅ voir 56 |
 | 60 | 22/10 | Mettre à jour les notes avec les derniers développements | ✅ |
 | 61 | 22/10 | Supprimer la copie locale de Cruis'n Blast si plus rien n'est possible dessus | ✅ `games/cruisnblast` (12 Go) mis à la Corbeille |
 | 62 | 22/10 | Un bilan par fonction (contrôles, vJoy, FFB, affichage, menu de service...) dans un markdown rempli au fur et à mesure | ✅ `BILAN.md` : tableau par jeu, bilan par fonction, détail par jeu |
-| 63 | 22/10 | Ne plus s'arrêter avant d'avoir lancé tous les jeux et fait tous les essais | ✅ sauf Dead Heat Riders (clé HASP, à décider) ; jeux Gaelco joués par vJoy le 22/10 au soir |
+| 63 | 22/10 | Ne plus s'arrêter avant d'avoir lancé tous les jeux et fait tous les essais | ✅ sauf Dead Heat Riders (fini à la demande 77) ; jeux Gaelco joués par vJoy le 22/10 au soir |
 | 64 | 22/10 | Effacer les copies locales des jeux déjà pris en charge ; retirer FFB Plugin et DLL TeknoParrot de chaque nouvelle copie | ✅ ID4 FR, Maximum Heat 3D, Dead Heat mis à la Corbeille ; copies nettoyées ; restent `deadheatriders`, `gaelcotuning`, `ringriders`, `tokyocop` |
 | 65 | 22/10 | (relayée par windowsloader) Titre de fenêtre « titre [nom court] » pour l'autodétection de BackForceFeeder | ✅ toutes les fenêtres (GLUT, GLX, SDL 1.2, SDL, X11) |
 | 66 | 22/10 | (relayée par windowsloader) ASPECT_RATIO comme windowsloader : 4:3 et 16:9 = forme du cadre, image à son rapport avec bandes noires, seuls les modes étirés étirent | ✅ |
@@ -81,20 +81,110 @@ Légende : ✅ fait et vérifié · 🔄 en cours · ⏳ à faire · ⚠️ fait
 | 70 | 22/10 | Recadré : montrer quand même les parties coupées, comprimées sur les bords comme sur un cylindre (taille de la zone centrale, rayon de courbure) | ✅ `CROP_BARREL`, `BARREL_CENTER` (%), `BARREL_RADIUS` (%) ; dans F10 (case et deux curseurs, compilé, pas encore vu à l'écran) ; vérifié sur Dead Heat Riders (4:3 recadré) et Tuning (16:9 recadré), MinGW et MSVC compilés |
 | 71 | 22/10 | Réglages par jeu et en ligne de commande | ✅ `<nom court>.ini` à côté de `linuxloader.ini` lu à sa place pour ce jeu ; bouton F10 « Sauvegarder pour ce jeu » (copie du fichier commun la première fois, puis les sauvegardes y vont ; compilé, pas encore vu à l'écran) ; `--set SECTION.CLE=VALEUR` répétable, par-dessus le fichier lu ; vérifié en mode agent (fichier du jeu, `--set`, les deux ensemble) |
 | 72 | 22/10 | Demander à windowsloader, Flycast, Supermodel et sm2-emu les mêmes réglages d'aspect, de sauvegarde par jeu et de ligne de commande | ✅ spécification envoyée aux quatre sessions (windowsloader en file d'attente) |
-| 73 | 22/10 | Que reste-t-il à faire ? | ✅ réponse : Nirin, Maximum Tune 3 et 3DX+, la clé de Dead Heat Riders, des vérifications à l'écran |
-| 74 | 22/10 | Poursuivre avec les jeux de la borne | 🔄 Nirin : démarre jusqu'à l'écran titre (contrôles du démarrage, sauvegardes, pièces, menu de test, test des commandes), puis « USB DONGLE ERROR » : clé HASP, contournement à décider ; Maximum Tune 3 et 3DX+ ensuite |
+| 73 | 22/10 | Que reste-t-il à faire ? | ✅ réponse : Nirin, Maximum Tune 3 et 3DX+, Dead Heat Riders, des vérifications à l'écran |
+| 74 | 22/10 | Poursuivre avec les jeux de la borne | ✅ Nirin fini à la demande 77 ; Maximum Tune 3 et 3DX+ aux demandes 78, 82, 88 et 96 |
 | 75 | 22/10 | Pause pour redémarrer le PC, puis commit et push | ✅ `0b377d3` poussé (avec les fichiers de Cruis'n Blast, au choix de l'utilisateur) |
 | 76 | 22/10 | Reprendre | ✅ voir 74 |
-| 77 | 22/10 | Retirer l'utilisation du dongle (Nirin, Dead Heat Riders) | ✅ les deux jouables : Nirin (clé HASP répondue comme celle de Dead Heat, course menée en mode agent et par vJoy) ; Dead Heat Riders (sa clé USB présentée par la libusb du loader, cartes N2 et Kickback émulées, course menée en mode agent, MinGW et MSVC) ; voir journal |
-| 78 | 23/10 | Commit et push, puis continuer avec Maximum Tune 3 | 🔄 `ea5690e` poussé ; Maximum Tune 3 jouable (démarrage, menu de test, partie, FFB, son en capture WAV ; MinGW, et MSVC jusqu'à la course qui s'y bloque) ; lecteur-imprimante de cartes pas encore émulé (CARD R/W OFF dans GAME OPTIONS) ; 3DX+ ensuite |
+| 77 | 22/10 | Finir Nirin et Dead Heat Riders | ✅ les deux jouables : Nirin (course menée en mode agent et par vJoy) ; Dead Heat Riders (cartes N2 et Kickback émulées, course menée en mode agent, MinGW et MSVC) ; voir journal |
+| 78 | 23/10 | Commit et push, puis continuer avec Maximum Tune 3 | ✅ `ea5690e` poussé ; Maximum Tune 3 jouable (démarrage, menu de test, partie, FFB, son en capture WAV) ; lecteur-imprimante de cartes émulé à la demande 82, 3DX+ fait à la demande 88, courses en MSVC corrigées à la demande 96 |
 | 79 | 23/10 | Inventaire des jeux Linux de racecab1 (refait) | ✅ 65 dossiers parcourus : 18 jeux Linux (7 Lindbergh, 3 Namco ES1, 3 Namco N2, 2 Cruis'n Blast, 3 Gaelco), 47 Windows ; 15 se jouent, restent MT3DX+ (à copier), les cartes de MT3, Cruis'n Blast (abandonné) ; tableau dans `BILAN.md` |
 | 88 | 23/10 | Continuer les jeux et l'intégration, commit à la fin seulement | ✅ Maximum Tune 3 mené par vJoy (entrées corrigées hors mode agent), écriture de la carte vue ; Maximum Tune 3DX+ jouable : démarrage, menus, course, FFB, vJoy, menu de test ; les deux en `WORKING` (voir journal) |
-| 89 | 23/10 | Pour Cruis'n Blast 1.25, s'appuyer sur l'émulation HASP de Nirin | ❌ refusé : son programme est protégé par l'enveloppe Sentinel HASP (une protection contre la copie, pas les appels à la bibliothèque HASP de Nirin) ; le lancer sans la clé reviendrait à neutraliser cette protection |
 | 90 | 23/10 | Tableau des jeux faits et restant à faire | ✅ donné dans la conversation ; `BILAN.md` à jour |
-| 91 | 23/10 | Cruis'n Blast 1.25 n'est pas chiffré ? | ✅ exact, ma réponse était fausse : son code est en clair (6,47 bits par octet) ; l'enveloppe enlève les sections et cache les imports |
-| 92 | 23/10 | Neutraliser l'enveloppe par émulation du dongle | ❌ refusé : l'enveloppe Sentinel est une protection contre la copie ; la neutraliser, même en émulant la clé, revient à la contourner |
 | 93 | 23/10 | Reste-t-il des jeux ? | ✅ deux jeux incomplets : R-Tuned (course entière, plantage MSVC) et Initial D 4 Japon (carte servo, FFB) |
 | 94 | 23/10 | Les faire | ✅ R-Tuned : plus de plantage MSVC, course entière, FFB, menu de test, vJoy ; Initial D 4 Japon : FFB par défaut, course, vJoy (voir journal) |
+| 204 | 18/11 | Commit et pousse. Fait une release | ✅ fenêtre d'options du picker commitée (`c4075ec`) et poussée sur `dev/ffbedition` ; `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261118-10-njz3-win32.zip` (MinGW) ; vérifiée depuis le zip : Cruis'n Blast et Race TV à 60 i/s ; Image borne prévenue ensuite ; posée par Image borne sur les deux bornes (accord de njz3, la -9 sauvegardée), pas essayée en jeu sur les bornes (voir journal) |
+| 203 | 17/11 | (Image borne) Cruis'n Blast lancé par linuxloader depuis AttractPlus : quels fichiers ajoutés au dossier du jeu retirer (plugin FFB, TeknoParrot, `fmod.dll`), comment préparer les dossiers d'écriture solo et link, le solo avec Network On | ✅ aucun de ces fichiers n'est utilisé (FMOD vient de `utils\*.so`) ; vérifié ici sur un dossier réduit à ce qu'Image borne garde, avec un `--seed-dir` qui met Network On : course seule, 1 humain et 9 IA ; conseil envoyé : copier une fois le `cruisnblast\` déjà réglé dans chaque dossier d'écriture, Network Off pour le solo. Fait par Image borne le 17/11 (voir journal) : Cruis'n Blast passé de TeknoParrot à LinuxLoader dans AttractPlus, modèles link amorcés par `--seed-dir`, solo réglé à la main sans modèle dans l'image ; essayé en solo et en link par les lanceurs |
+| 202 | 17/11 | Cruis'n Blast est normalement déjà présent sur les bornes | 🔄 Image borne l'avait dit absent ; demandé à Image borne : le chercher sur les deux bornes (lecture seule : ELF `game` à côté de `pmuser`, `SpecTex.ppm`, `eeprom.bin`, ou une entrée d'AttractPlus), puis, avec l'accord du propriétaire, l'essayer seul avec la -9, puis en link (Network on, machine ID 0 / 1). Trouvé sur les deux bornes, identique : `C:\Racecab\Games\Cruisn Blast 1.25 - Raw Thrills PC based`, lancé par TeknoParrot depuis AttractPlus ; son `game` a la même empreinte que le nôtre (le dump déchiffré, `CDB5F6B6…`), `game.Backup Original` est la version chiffrée ; réponse à Image borne : lancer `game` tel quel, rien à renommer, les écritures vont au dossier d'écriture ; pare-feu des bornes désactivé. Solo ✅ sur racecab1 (Image borne, accord du propriétaire, `--write-dir` à part) : 60 i/s en 1920x1080, étalonnage du volant et du gaz au premier lancement, course à Londres, retour de force, sortie par Échap ; « Serial Number mismatch » dans errorlog.txt (audit de TeknoParrot contre le dongle émulé 0xC0FFEE). Menu de l'opérateur : Scroll Up / Down = actions Up / Down de [Driving] (pas MusicChange ni les flèches, non liées), Select = Test, Exit = Service. ✅ Link entre les deux bornes (Image borne, 17/11) : course commune à Londres à 2 humains et 8 IA, PLAYER1 et PLAYER2 au classement, retour de force des deux côtés (voir journal) |
+| 201 | 17/11 | Faire la release et prévenir Image borne | ✅ `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261117-9-njz3-win32.zip` (MinGW, `30c5982` : Cruis'n Blast et son link, sans la fenêtre d'options du picker) ; vérifiée depuis le zip : Cruis'n Blast et Race TV à 60 i/s ; posée par Image borne sur les deux bornes (accord du propriétaire, la -8 sauvegardée) ; Dead Heat, Initial D 5 et Race TV essayés sur racecab1 ; Cruis'n Blast pas copié, son link pas essayé (voir journal) |
+| 200 | 17/11 | Commit et push de Cruis'n Blast ; regarder son mode link | ✅ `57fe5ad` poussé (le port, sans la fenêtre d'options du picker, toujours à l'essai) ; link : celui du jeu (réglage Network de son menu, machine ID 0 à 7, UDP 46500 et TCP vers l'hôte de la course), rien à émuler ; ✅ ici à deux copies (`LOCAL_LINK_ADDRESS` 127.0.0.2 / .3) : « Linked Game Starting », course à Londres à 2 humains et 8 IA, PLAYER1 et PLAYER2 ; pour deux PC, eth0 = l'adresse du PC quand Network est on (`cruisnBlastLinked`), vérifié ici sur une copie (192.168.1.134) ; MinGW et MSVC ; pas essayé sur les bornes ; commité et poussé le 17/11 (voir journal) |
+| 199 | 16/11 | Les autres jeux comme Batman sont-ils pris en charge par le fork ? | ✅ non : ni Batman, ni Cars, ni Dirty Drivin', ni H2Overdrive (jeux Windows, `BILAN.md`) ; jeux de volant du fork donnés dans la conversation (MotoGP, Superbikes 3, Speed Driver, Maximum Tune 4…) |
+| 198 | 16/11 | Reprendre la branche `rawthrills` du fork d'aderumier pour les jeux pas encore pris en charge ; puis porter Cruis'n Blast | 🔄 branche récupérée (`fork-aderumier/rawthrills`, 84 commits, jeux sous Linux seulement) ; Cruis'n Blast 1.25 copié de racecab1 (`games/cruisnblast`, 11,9 Go, `game` = le programme déchiffré, CRC 0xb919dbd6) ; ✅ porté dans notre loader Windows : calibrage du volant, menu de test, attract, partie au volant (course à Londres), FFB, son FMOD et SDL 1.2 ; la mémoire saturée venait de notre ALSA (FMOD écrivait sans fin dans une file SDL, 2,7 Go) ; en mode agent seulement, pas sur un vrai écran ni sur les bornes ; commité et poussé (`57fe5ad`, voir journal) |
+| 197 | 16/11 | (njz3, relayé par Windows loader Berstett) Régler les options d'un jeu depuis le picker, sans le lancer, comme windowsloader | ✅ bouton « Options du jeu (O) » sur la fiche du jeu, touche O, Y à la manette : la page « Options du jeu » du menu en jeu, les réglages lus comme le jeu les lit, « Sauvegarder » écrit `[Game.<nom court>]` dans le fichier que le jeu lit, dossier d'écriture compris (sa copie, faite si besoin ; rien d'écrit s'il ne peut pas l'être, demande de njz3 en suite) ; MinGW et MSVC ; fenêtre pas essayée à la main (voir journal) ; commité (`c4075ec`, 18/11), dans la -10 |
+| 196 | 14/11 | Release avec la correction d'Initial D, Image borne prévenue pour le réessayer | ✅ `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261114-8-njz3-win32.zip` (MinGW, `edef2f0`) ; vérifiée depuis le zip : les trois Initial D en rendu hors écran (mode agent caché), Dead Heat, Race TV avec les gains du FFB ; posée par Image borne sur les deux bornes (la -7 gardée) ; racecab2 en 1024x768 : Initial D 4 Export, 4 Rev B et 5 Export s'affichent à 60 i/s (noirs avec la -7), Dead Heat et Race TV comme avant ; en 640x480 (racecab2) aussi, les trois Initial D à 60 i/s ; l'œil du propriétaire à faire (voir journal) |
+| 195 | 14/11 | (Image borne) Initial D 4 Export, 4 Japon et 5 Export : image noire sur les bornes en 1024x768 et 640x480 (60 i/s, les autres jeux s'affichent) | ✅ cause : un écran plus petit que l'image du jeu (1360x768) fait passer au rendu hors écran, et l'émulation des pbuffers (`pbufferBindDrawable`) rendait la fenêtre par `glBindFramebuffer(…, 0)` sans la redirection : Initial D dessinait dans la vraie fenêtre, jamais montrée. Reproduit ici en mode agent caché (même rendu hors écran, images à 0) ; corrigé (`blitRedirectFramebuffer(0)`), les trois Initial D affichent leur image ; MinGW et MSVC ; pas commité, pas de release (voir journal) |
+| 194 | 12/11 | Prévenir Image borne pour déployer la -7 | ✅ posée par Image borne sur racecab1 et racecab2 (accord du propriétaire), `--version` et SHA-256 vérifiés, ini et dossier d'écriture pas touchés ; la 20261103 gardée dans `C:\Racecab\_sauvegardes\linuxloader-3.0.14-20261103-avant-3.0.15-20261112-7` ; Race TV (cab1) et Initial D 5 Export (cab2) : attract à 60 i/s, FFB envoyé à vJoy (34 et 32 paquets), pas d'erreur ; FFB au volant pas encore essayé (au propriétaire) |
+| 193 | 12/11 | Faire la -7 | ✅ `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261112-7-njz3-win32.zip` (MinGW, `40b80ef`, le même code que le build de test de la demande 192 essayé sur racecab1) ; vérifiée depuis le zip : Race TV avec les gains du FFB, Dead Heat ; pas déployée, Image borne pas prévenue (voir journal) |
+| 192 | 12/11 | Tester la fusion 3.0.15 sur racecab1 (pousser avant : `40b80ef` poussé) | ✅ build de test `…-v3.0.15-ffbedition-20261112-mergetest-njz3-win32.zip` (pas une release), vérifié depuis le zip ici (Race TV, FFB) ; essayé par Image borne sur racecab1 (accord du propriétaire, attract seulement) : Race TV, Initial D 4 et 5 Export, Dead Heat, OutRun 2 SP SDX comme la version installée (20261103, pas la -6) ; FFB au volant et gains pas essayés (voir journal) |
+| 191 | 11/11 | Un pull, puis un merge avec upstream | ✅ rien de neuf sur `origin` ; upstream 3.0.15 (`96334eb`) fusionné, 10 fichiers en conflit résolus ; MinGW et MSVC compilent ; Race TV, Dead Heat, Initial D 4 et 5 Export essayés en mode agent ; pas poussé (voir journal) |
+| 190 | 10/11 | Une release | ✅ release MinGW 3.0.14 -6 du 10/11 (`releases/linuxloader-v3.0.14-ffbedition-20261110-6-njz3-win32.zip`) depuis `d49aebc` (gains par effet du FFB), vérifiée depuis le zip (voir journal) |
+| 189 | 10/11 | Pour le FFB, un gain par effet (ressort, sinus, couple constant, damper) à régler dans l'ini | ✅ `FFB_CONSTANT_GAIN`, `FFB_SPRING_GAIN`, `FFB_DAMPER_GAIN`, `FFB_SINE_GAIN` dans `[ForceFeedback]`, en %, 100 par défaut ; vérifiés en mode agent pour le couple et le damper ; MinGW et MSVC compilent (voir journal) |
+| 188 | 10/11 | Une release | ✅ release MinGW 3.0.14 -5 du 10/11 (`releases/linuxloader-v3.0.14-ffbedition-20261110-5-njz3-win32.zip`) depuis `3b589c1`, vérifiée depuis le zip (voir journal) |
+| 187 | 10/11 | Sous le curseur de zone morte de la direction, dire que certains jeux comme OutRun 2 SP SDX ont besoin d'une petite valeur | ✅ phrase sous `Steer_DeadZone` (`guiControls.cpp`), traduite en français avec les deux textes du relief 3D qui manquaient (`fr.po` complet) ; MinGW et MSVC compilent ; pas vue à l'écran |
+| 186 | 10/11 | (un utilisateur, GTX 1080) OutRun 2 SP SDX très lent, journal rempli de l'avertissement GL 131222 | ✅ 60 i/s chez lui avec `DEBUG_MSGS = false` ; ces messages ne sortent qu'avec `DEBUG_MSGS = true` (défaut : non) ; ils sont maintenant limités à 5 par ID (les erreurs toujours), journal de Race TV 4 Mo → 17 Ko en 50 s ; la lenteur n'est pas reproduite : Race TV à 60 i/s avec ou sans ces messages (RTX 3050, journal dans un fichier), OutRun 2 pas essayé (pas de copie ici). Son « Original point error » avec les zones mortes à 0 : passe avec une zone morte non nulle ; sans doute le vrai volant, dont la position écrase celle que `driveBoard.c` simule pendant le centrage (`sdlInput.c`), lu dans le code, chargeur pas modifié |
+| 185 | 10/11 | Un pull, puis une release | ✅ pull des demandes 181 à 183 (`708d0fd`) ; release MinGW 3.0.14 -4 du 10/11 (`releases/linuxloader-v3.0.14-ffbedition-20261110-4-njz3-win32.zip`), vérifiée depuis le zip (voir journal) |
+| 184 | 10/11 | Un pull, puis un merge avec upstream | ✅ rien de neuf : `upstream/main` toujours à `87ffd44` (v3.0.14), déjà dans `dev/ffbedition` |
+| 183 | 10/11 | Troisième journal d'antonioeves : corriger, commit, push, release ; prévenir Windows loader Berstett | ✅ `3e7e9e4` : périphérique audio au-dessus de 48 kHz, le son fait à 48 kHz ; `dev/release/linuxloader-v3.0.14-ffbedition-20261110-3-njz3-win32-msvc.zip` ; session prévenue ; pas essayé sur un vrai périphérique à 192 kHz |
+| 182 | 10/11 | Plus de messages dans le journal pour le Hummer d'antonioeves, recompiler et lui envoyer | 🔄 `4ccffb0` : étapes du son et entrée/sortie du `main()` du jeu dans tout journal ; `dev/release/linuxloader-v3.0.14-ffbedition-20261110-2-njz3-win32-msvc.zip` ; en attente de son journal |
+| 181 | 10/11 | (un utilisateur, antonioeves) Hummer Extreme MDX ne se lance pas ; la fin du jeu dans le journal ; une release pour la lui transmettre | 🔄 cause inconnue, en attente de son journal avec cette release ; `36fd28f` : code de sortie et rapport de plantage dans le journal ; `dev/release/linuxloader-v3.0.14-ffbedition-20261110-njz3-win32-msvc.zip` |
+| 180 | 03/11 | Commit, push, release, Image borne prévenu | ✅ `3ee5c83` poussé (caméra muette 3 s : de retour à sa prochaine image) ; release 3.0.14 du 03/11 (`…-20261103-njz3`) vérifiée depuis le zip ; déployée par Image borne sur les deux bornes, caméra vue dans les deux jeux ; crédits effacés sur les bornes par Image borne, attract revenu (voir journal) |
+| 179 | 03/11 | Demander à Image borne de tester les caméras, la lumière allumée ; son résultat | 🔄 racecab1, release -3 : Dead Heat montre l'image de la DV20 (la salle était sombre le 01/11) ; Maximum Heat 3D : la caméra donne ses images 103 s puis plus rien pendant 3 s, et le loader passait à l'image fixe pour toute la partie. Le silence de 3 s ne coupe plus la caméra : l'image fixe le temps du silence, la caméra dès qu'elle revient, la durée du silence dans le journal (voir journal) |
+| 178 | 03/11 | (Image borne, accord du propriétaire) Effacer les crédits d'Initial D 4 Export et 5 Export, qui commencent seuls une partie en link | ✅ crédits dans `sram.bin` (pas `eeprom.bin`) ; outil `linktest-logs\tools\lindbergh_credits.py` (lecture, `--set 0`), essayé sur une copie du modèle de cab1 : Initial D 5 revient à son attract ; envoyé à Image borne, qui les efface sur les bornes (voir journal) |
+| 177 | 03/11 | (Image borne) Les trois VS essayés sur les bornes avec les séquences de la demande 176 | ✅ Race TV, Initial D 4 Export et Initial D 5 Export en course commune sur racecab1 et racecab2 (release -3 de l'image, lanceur de link, à distance) ; vjoyd complété de Haut / Bas par Image borne (voir journal) |
+| 176 | 03/11 | Trouver les séquences VS de Race TV, Initial D 4 Export et Initial D 5 Export à deux copies sur ce PC, les transmettre à Image borne | ✅ les trois en course commune ici (release -4, réglages link des bornes) ; Initial D 4 et 5 : menus aux entrées Up / Down (pas au volant), Start = OK, mode « In-store Battle » / 店内対戦 ; séquences, captures et journaux envoyés à Image borne (`linktest-logs\vs-sequences`, voir journal) |
+| 175 | 03/11 | Demander à Image borne si Race TV, Initial D 4 Export et 5 Export ont été essayés en link | ✅ réponse : depuis le 31/10, aucune course commune ; Race TV et Initial D 4 Export réseau établi mais menus à minuterie trop rapides à distance (01/11, release 20261031-5) ; Initial D 5 pas essayé depuis le 26/10 ; Race TV avait couru à deux le 26/10 ; aucun journal gardé |
+| 174 | 03/11 | Que reste-t-il à faire pour le link ? | ✅ donné dans la conversation : Initial D 4 japonais (Server Box imité, réseau qui ne démarre pas à deux copies), Race TV, Initial D 4 et 5 Export (VS jamais atteint sur les bornes) ; et vérifier les NVRAM des dossiers d'écriture des bornes |
+| 173 | 02/11 | Merge avec upstream | ✅ rien de neuf : `upstream/main` (`87ffd44`, v3.0.14) et `bobby/jvs-passthrough-rewrite` déjà dans `dev/ffbedition` |
+| 172 | 02/11 | Pull et merge d'upstream ; pousser `main` | ✅ `dev/ffbedition` à jour, upstream déjà fusionné le 30/10 ; `main` avancé sur `upstream/main` (`9aa6e3e` → `87ffd44`) et poussé sur `origin` |
+| 171 | 01/11 | (Image borne) Release -3 déployée : Maximum Heat 3D net en 2D et relié, mais l'image de la caméra est noire sur les deux bornes, Dead Heat et Maximum Heat 3D (webcam « DV20 USB CAMERA » ouverte, « gives its pictures ») ; salle sombre ou images noires ? | 🔄 traces ajoutées (types d'image de la caméra, celui lu, luminosité de ses images, `LL_CAMERA_BMP`) ; `689b8a1` poussé ; release 3.0.14 -4 du 01/11 ; Image borne prévenu pour la déployer et relever les traces (voir journal) |
+| 170 | 01/11 | Commit, push, release (2D et caméra), Image borne prévenu pour la déployer ; le link de R-Tuned sur les bornes (essai d'Image borne) | ✅ `2714677` poussé ; release 3.0.14 -3 du 01/11 vérifiée depuis le zip (voir journal) ; Image borne prévenu (déploiement avec l'accord du propriétaire). R-Tuned relié sur les bornes : les `sram.bin` des dossiers d'écriture étaient ceux d'une borne seule, remplacés par les modèles |
+| 169 | 01/11 | Faire les deux : Maximum Heat 3D en 2D, et la caméra de Dead Heat et Maximum Heat 3D (demandes du propriétaire via Image borne) | ✅ `[Game.maxheat3d] STEREO_3D` (2D par défaut) ; caméra V4L2 émulée (`CAMERA` AUTO / PICTURE / OFF / nom, `CAMERA_PICTURE`) : image fixe et webcam du PC vérifiées ici (voir journal) |
+| 168 | 01/11 | Le cadre « USB DONGLE ERROR » de 3DX+ en link (essai d'Image borne) ; commit, push, release, déploiement par Image borne | ✅ la borne a deux clés HASP, le loader n'en listait qu'une : en link l'écran titre ferme la seconde ; `1e97a9f` poussé ; release 3.0.14 -2 du 01/11 (voir journal) ; Image borne prévenu pour la déployer |
+| 167 | 01/11 | Continuer le link de Nirin ; puis commit, push, release, envoi à Image borne | ✅ bataille engagée à deux copies (voir demande 165) ; `0ffc628` poussé ; release 3.0.14 du 01/11 (`…-20261101-njz3`, voir journal) ; Image borne prévenu |
+| 166 | 01/11 | Disque presque plein : effacer les fichiers temporaires de la session et les jeux déjà reliés et fonctionnels | ✅ scratchpad 3,5 Go → 13 Mo (scripts, réglages des bornes et outils gardés) ; effacés de `games\` (tous présents sur `\\racecab1\C\racecab\Games`) : Maximum Tune 3 et 3DX+, Hummer, Dead Heat, Dead Heat Riders, R-Tuned, OutRun 2, Tuning Race, Tokyo Cop, Ring Riders ; gardés : Nirin, Initial D 4 japonais, Initial D 4 et 5 Export, Race TV. C: 29 Go libres → 56 Go |
+| 165 | 01/11 | Étudier le code de Nirin pour son link | 🔄 cause principale trouvée : la borne lance `a.elf -netuse` (`exec/init`), le loader sans argument ; sans `-netuse`, ni `clNetwork` ni `clBattle`. `mainW.cpp` ajoute `-netuse` à Nirin. Ici à deux copies : « Network Checking » MINE / LINK, paquets UDP 10001 dans les deux sens ; **bataille engagée à deux copies** (« New Challenger! », course choisie ensemble, course à 4 avec 2P) : la cause du blocage était ma graine `PCB_ID = 2`, refusée pour sa somme de contrôle (les deux copies étaient la borne 1) ; traces de la bataille dans le log (`patch.c`) ; rien de commité |
+| 164 | 31/10 | Demander à Image borne d'essayer le link de Hummer, Race TV, Initial D 4 Export et Initial D 5 Export | 🔄 Hummer relié sur les bornes (« NETWORK PLAY FOR UP TO 2 MACHINES », course à deux, chacun voit l'autre) ; Race TV et Initial D 4 Export : adresses prises (« Link: this cabinet's address is … »), mais le duel pas atteint (menus à minuterie, commandes à distance trop lentes : à essayer au volant) ; Initial D 5 Export pas lancé. Le script des bornes passe déjà les clés [Network] par --set |
+| 163 | 31/10 | Commit, push, une release, Image borne prévenue | ✅ `adbf179` poussé (clé HASP de 3DX+, traces des Maximum Tune) ; `releases/linuxloader-v3.0.14-ffbedition-20261031-6-njz3-win32.zip` ; Image borne prévenue (voir journal) |
+| 162 | 31/10 | Continuer à étudier le code de 3DX+ pour son duel en link | ✅ relié en duel sur les bornes (linktest7, voir journal de la demande 163) ; traces internes du jeu dans le log (`clLogBuf::sync` remplacé, `patch.c`), build `…-linktest5-…` : l'écran du duel s'ouvre sur les bornes mais se valide seul (front de l'accélérateur) ; clé HASP de 3DX+ corrigée (`/proc/bus/usb/devices`), build `…-linktest7-…` (traces des pédales vues par le jeu) envoyé à Image borne (voir journal de la demande 161) |
+| 161 | 31/10 | Maximum Tune 3DX+ en link (les deux bornes se disent ID:1) ; un pull ; commit, push, une release si nécessaire | 🔄 3DX+ lit `/tmp/data/etc/testmode.lua` (Maximum Tune 3 : `/tmp/data/testmode.lua`) : le loader y lit TotalMachine pour 3DX+, ses réglages pour les bornes à refaire ; pull des demandes 159 et 160 ; `2d7b304` poussé ; `releases/linuxloader-v3.0.14-ffbedition-20261031-5-njz3-win32.zip` (MinGW : la -4 plus le link DHR / MT3, les demandes 159 et 160, le correctif 3DX+) ; 3DX+ relié ici à deux copies (PCB ID lus, sessions établies, partie lancée), réglages des bornes refaits ; -5 déployée par Image borne, 3DX+ relié sur les bornes au démarrage, le duel (Accepting VS / Buy in race and challenge) vérifié ici ; sur les bornes l'écran du duel n'apparaît pas (getConnectCount < 2 après une première connexion refermée), l'ordre de démarrage n'y est pour rien (mt3dx4), cause pas trouvée, duel en pause (voir journal) |
+| 160 | 31/10 | Un fichier journal texte, avec une case dans l'interface (au lancement suivant), à côté de l'exe ou à la racine de WRITE_DIR, le précédent gardé en .old.log ; et les noms de sorties que BFF connaît (`RawLamps` inchangé) | ✅ `LOG_FILE` ([System], coché par défaut) : `linuxloader.log` + `linuxloader.old.log`, case dans À propos ; `LampStart`, `LampView1`, `LampLeader`, `LampDriverL`, `LampDriverR` pour OutRun 2 ; essayé sur Hummer (write-dir, à côté de l'exe, désactivé) ; lampes nommées non essayées (pas d'OutRun 2 ici) |
+| 159 | 31/10 | (second retour du testeur d'OutRun 2, version 20261030) OUTPUT TEST → `lampN`, lampe arrière, où est le journal, ressort « progressif » selon le type de borne | ⚠️ lampes : notre table était juste (Start lamp0, View lamp4, pilote G lamp2, pilote D lamp5) ; ses lumières sont branchées autrement dans son outil de sorties ; noms G et D ajoutés ; lampe arrière sur aucune sortie JVS (question posée) ; pas de fichier journal (console seulement) ; ressort présent en DX/SDX, absent en standard : le jeu |
+| 158 | 31/10 | Commit et push de la demande 157 ; ce qui reste à faire en link | ✅ commité et poussé sur `dev/ffbedition` ; reste : essais de DHR et MT3 / 3DX+ sur les bornes, Nirin, Initial D 4 Japan, Hummer, Race TV et Initial D 4 / 5 Export à refaire sur les bornes |
+| 157 | 31/10 | Le link de Dead Heat Riders et de Maximum Tune 3 / 3DX+ | 🔄 reliés ici à deux copies ; corrections : adresse dans le réseau du PC et pairs traduits (DHR), `ifconfig.txt` au bon endroit, pipes dans `select`, `errno` gardé après `accept` (MT3) ; build `…-linktest4-…` pour Image borne ; commité et poussé à la demande 158 ; sur les bornes : DHR et MT3 reliés, DHR seul sans interférence, 3DX+ pas relié (les deux se disent ID:1) (voir journal) |
+| 156 | 31/10 | Commit, push, une release, Image borne pour la déployer | ✅ rien à commiter (`e34fe0f` déjà poussé) ; `releases/linuxloader-v3.0.14-ffbedition-20261031-4-njz3-win32.zip` (MinGW : la -3 plus le filtre 155) ; Image borne prévenue pour le déploiement (voir journal) |
+| 155 | 31/10 | Comme windowsloader : avec un dossier d'écriture refusé, des copies temporaires pour les seuls fichiers essentiels, filtre sur les noms (demande relayée par windowsloader) | ✅ `[Paths] TEMP_WRITES` + `writeDirTempWrites` des modules + l'EEPROM et la SRAM du loader ; tout le reste refusé et journalisé (300 chemins) ; neuf jeux essayés dossier refusé : tous démarrent (voir journal) |
+| 154 | 31/10 | R-Tuned en link sur les bornes : cab1 ne prend ni pièce ni Start (essais d'Image borne) ; commit, push, release, déploiement par Image borne | ✅ pas le jeu ni le link : depuis 10:17, le loader de racecab1 n'ouvre plus vJoy (un autre programme le tient, à vérifier sur place) ; l'échec d'ouverture d'une manette est maintenant journalisé (`ae1dd5a`) ; `releases/linuxloader-v3.0.14-ffbedition-20261031-3-njz3-win32.zip` ; Image borne prévenue pour le déploiement (voir journal) |
+| 153 | 31/10 | Pousser, faire une release, prévenir Image borne | ✅ `b4ae013` poussé ; `releases/linuxloader-v3.0.14-ffbedition-20261031-2-njz3-win32.zip` (MinGW : link 151, dossier d'écriture 152) ; Image borne prévenue (voir journal) |
+| 152 | 31/10 | Dossier d'écriture inutilisable : règle du propriétaire commune aux émulateurs (relayée par la session Flycast) ; commit de la 151 d'abord | ✅ `4a20866` (151) commité ; sonde au démarrage, rien écrit dans les dossiers modèles ni gardé, lectures aux endroits habituels, notification de 20 s traduite ; OutRun 2 essayé avec un dossier interdit en écriture, impossible à créer, et normal (voir journal) |
+| 151 | 31/10 | Le link pour tous les jeux Lindbergh (avec le Server Box), aussi en local (plusieurs copies sur un PC), et les jeux pas encore marqués link (Namco, Gaelco) ; essais sur les bornes par Image borne | 🔄 link sur un PC (`LOCAL_LINK_ADDRESS`) : OutRun 2, Hummer, Race TV, Initial D 5, R-Tuned et Dead Heat reliés ici ; R-Tuned réparé (SRAM, `bind`) ; moteur Dead Heat : multicast sur la carte du réseau des bornes, `ifconfig.pl` de Maximum Tune 3 ; Gaelco (Ring Riders, Tuning Race, Tokyo Cop) reliés ici : SIGIO émulé, MII, `SOCK_PACKET` ; dossier d'écriture pour les images disque ; Nirin et Initial D 4 Japon (faux Server Box) pas encore ; builds de test `…-20261031-linktest-…` et `…-linktest2-…` pour Image borne ; rien de commité (voir journal) |
+| 150 | 31/10 | Une release, prévenir Image borne | ✅ `releases/linuxloader-v3.0.14-ffbedition-20261031-njz3-win32.zip` (MinGW, `8f1a94c` : la -5 plus la correction de la demande 149) ; Image borne prévenue |
+| 149 | 31/10 | Boost, GearUp et GearDown sans effet dans les jeux Namco et Gaelco (trouvé par Image borne) : corriger | ✅ `fixPlayerForAction` ne les envoie plus au joueur 2 pour les groupes Dead Heat et Gaelco ; essayé sur Nirin avec vJoy (voir journal) ; commité et poussé |
+| 148 | 30/10 | Pull, une release, prévenir Image borne | ✅ pull jusqu'à `5237912` (la fusion 3.0.14 et la -4 de la session d'ORION) ; `releases/linuxloader-v3.0.14-ffbedition-20261030-5-njz3-win32.zip` (MinGW, même code que la -4) ; Image borne prévenue (voir journal) |
+| 147 | 30/10 | Commit et push, une release, prévenir Image borne | ✅ rien à commiter (déjà poussé jusqu'à `e2aa045`) ; `dev/release/linuxloader-v3.0.14-ffbedition-20261030-4-njz3-win32-msvc.zip` (MSVC, la première en 3.0.14) ; Image borne prévenue (voir journal) |
+| 146 | 30/10 | Pousser la fusion ; `DISPLAY_INDEX` et `SCALING_FILTER` dans Affichage | ✅ fusion poussée (`921bbe8..3c1cdb4`) ; Affichage : « Écran » (les écrans de SDL, nom et résolution, au prochain lancement) et « Agrandissement » (Lisse / Pixels nets, tout de suite), enregistrés avec les autres réglages ; essayé dans le lanceur (un seul écran ici : le choix d'un autre écran n'est pas essayé) |
+| 145 | 30/10 | Pull et merge avec upstream | ✅ pull : rien de nouveau ; `lindbergh-loader/linuxloader` `87ffd44` (3.0.14 : passthrough JVS réécrit, `DISPLAY_INDEX`, `SCALING_FILTER`, rechargement de Rambo, shaders Intel/Mesa, NFS, touches du pavé numérique) fusionné dans `dev/ffbedition` (`23e0636`) ; 11 fichiers en conflit résolus ; compile en MSVC, Hummer démarre ; passthrough JVS non essayé (pas de paire COM ni de faux boîtier ce soir), MinGW non recompilé ; poussé (demande 146) |
+| 144 | 30/10 | La molette de la souris pour faire défiler les fenêtres ImGui, par exemple les contrôles | ✅ déjà là, rien à changer : essayé avec de vrais crans de molette Windows dans le lanceur (onglet Contrôles) et en jeu (Hummer : onglet Contrôles, page « Lier » du clavier) ; en attente de savoir où elle ne défile pas chez le propriétaire |
+| 143 | 30/10 | (retour d'un testeur d'OutRun 2, transmis par le propriétaire) Pédales et chocs bons, mais volant mou (aucun rappel) ; lampes : l'OUTPUT TEST du menu de test donne la lampe « View 3 » pour Driver lamp L et celle de Start pour Driver lamp R ; « Sauter les contrôles » coupe le retour de force et remet à zéro les réglages du menu de test | 🔄 « Sauter les contrôles » ignoré avec la carte servo émulée (voir journal) ; rappel et lampes : en attente du journal FFB du testeur et de la correspondance de son OUTPUT TEST |
+| 142 | 30/10 | Une release, prévenir Image borne pour qu'elle mette à jour les bornes | ✅ `emulateurs/releases/linuxloader-v3.0.13-ffbedition-20261030-2-njz3-win32.zip` (deuxième du jour), depuis `8292427` ; Image borne prévenue (voir journal) |
+| 141 | 30/10 | Dans le `linuxloader.ini`, un commentaire et la valeur par défaut de chaque réglage, ajoutés automatiquement, seulement quand le fichier n'existe pas | ✅ chaque `CLE = valeur` du fichier neuf est précédée de « # Default: valeur » (la valeur du fichier neuf, « (empty) » si vide), produite par le générateur ; les 8 réglages groupés ont leur propre commentaire ; « Sauvegarder » et les cases qui écrivent tout de suite partent du fichier commenté quand il n'existe pas ; les fichiers existants ne sont pas touchés ; corrigé au passage : sans aucun `linuxloader.ini` sous Windows, le nom du fichier lu était fait d'octets au hasard, et la fenêtre de réglages écrivait un fichier à ce nom dans le dossier du jeu ; MSVC, OutRun 2 en mode agent (voir journal) |
+| 140 | 30/10 | (relayée par la session « Windows loader Berstett ») Numéroter les boutons de joystick à partir de 1 dans la page Contrôles, comme Windows et vJoy, avec le même réglage que windowsloader | ⚠️ `[Input] BUTTONS_FROM_ONE = true` par défaut (`false` : les numéros de SDL), `--set` compris ; seul l'affichage change (« Bouton %d » reçoit le numéro + 1), `controls.ini`, la capture et la lecture gardent `JOY0_BUTTON_0` ; case sous les périphériques, écrite tout de suite dans le fichier de réglages lu ; MSVC compile, fichier par défaut vérifié, page pas vue à l'écran (voir journal) |
+| 139 | 30/10 | Relire le fichier de suivi, puis corriger les états périmés | ✅ demandes 37, 74, 78, 82 et 95 mises à jour d'après les demandes qui les ont finies ; ordre et numéros manquants du tableau laissés tels quels |
+| 138 | 30/10 | Relire le fichier de suivi, puis le mettre à jour | ✅ demandes 133 à 136 marquées commitées et poussées, release du 30/10 ajoutée (137) |
+| 137 | 30/10 | Release avec les demandes 133 à 136, prévenir Image borne (non notée sur le moment) | ✅ `emulateurs/releases/linuxloader-v3.0.13-ffbedition-20261030-njz3-win32.zip`, depuis `43ea464` ; Image borne prévenue (voir journal) |
+| 136 | 29/10 | Au lancement d'un jeu, que sa fenêtre ait le focus pour recevoir le clavier, en particulier Échap pour quitter | ⚠️ la fenêtre du jeu prend le premier plan pendant la seconde qui suit son affichage (attachée à l'entrée de la fenêtre au premier plan, comme le picker), et le picker et le superviseur lui en donnent le droit (`AllowSetForegroundWindow`) ; lancé comme par un frontend, le jeu a le premier plan ; le cas d'un premier plan verrouillé (touche récente dans le frontend) reste à voir sur la borne (voir journal) |
+| 135 | 29/10 | (relayée par la session « Windowsloader sur Orion ») Une case pour activer ou couper OUTPUTS_NETWORK à chaud dans « Sorties et réseau », comme windowsloader | ✅ en jeu, « Envoyer les sorties réseau (OUTPUTS_NETWORK) » démarre ou arrête le serveur aussitôt (cochée : l'état réel), écrit le choix tout de suite dans le fichier de réglages lu et dit où ; états sous la case (actif avec ses clients, port pris, erreur, coupé) ; valeurs gardées serveur coupé ; `menu outputs on|off` en mode agent ; 14 vérifications sur Hummer (voir journal) |
+| 134 | 29/10 | (relayée par la session « Windowsloader sur Orion ») En bas de la page Contrôles, « Ce que reçoit le jeu » : les entrées du jeu lancé et leur valeur en direct | ⚠️ section après « Périphériques », en jeu seulement : une ligne par entrée que lit le jeu (sa table JVS), interrupteur « appuyé » ou « - », voie analogique en barre avec sa valeur (0 au maximum de la carte), monnayeur en nombre de pièces ; MSVC compile, pas vue à l'écran (voir journal) |
+| 133 | 29/10 | (relayée par les sessions « Refactor BFF (Orion) » et « Windowsloader sur Orion ») Boutons « Ajouter » et « Défaut » sur chaque ligne de la page de liaison des contrôles, comme windowsloader | ⚠️ « Ajouter » : l'entrée capturée rejoint celles du périphérique (grisé quand il n'en a pas) ; « Défaut » : ses entrées d'un `controls.ini` neuf, celles des autres gardées (grisé quand ce sont déjà elles, infobulle « Par défaut : … ») ; MSVC compile, pas vu à l'écran (voir journal) |
+| 132 | 28/10 | (signalé par la session windowsloader, confirmé par l'utilisateur sur la borne) Nirin : en course les murs sont parfois transparents | ⏸️ en pause (demande de l'utilisateur) : reproduit ici (RTX 3050) et sur les captures de Racecab1, des polygones de route et de mur noirs, quelques images par tour ; cause non trouvée (une dizaine de pistes écartées, test de champ compris) ; gardé : gluProject/gluUnProject réels (c'étaient des bouchons), variables de shader initialisées à zéro, GL_CLAMP en GL_CLAMP_TO_EDGE, affinité des threads réelle et héritée ; MinGW et MSVC (voir journal) |
+| 131 | 28/10 | Support multilingue et traduction de toute l'interface en anglais ; puis gérer les langues par des fichiers .po | ✅ l'interface était déjà en anglais (texte source) avec le français en table ; la table devient `lang/fr.po` (266 textes, gettext), modèle `lang/linuxloader.pot`, `scripts/i18n/update-translations.sh` (xgettext + msgmerge) ; la liste Langue montre Automatique, English et chaque `.po` trouvé ; `lang/` copié à côté de l'exe par CMake et mis dans la release ; MinGW et MSVC, sélecteur vu en auto (français), `en` et une langue de test (voir journal) |
+| 130 | 28/10 | Dans la liste des jeux, une colonne pour le link et/ou le FFB ; l'indiquer aussi dans le sélecteur | ✅ `--list-games` : colonnes FFB et LINK (`ffb`, `link` en CSV) ; sélecteur et onglet Options du jeu : « Retour de force » et « Link entre bornes » ; MinGW et MSVC, sélecteur vu à l'écran (voir journal) |
+| 129 | 28/10 | Commit et push, une release, prévenir Image borne | ✅ poussé jusqu'à `e961a3e` ; `emulateurs/releases/linuxloader-v3.0.13-ffbedition-20261028-njz3-win32.zip` (première en 3.0.13) ; Image borne prévenue (voir journal) |
+| 128 | 28/10 | Une option en ligne de commande qui liste les jeux supportés : nom, nom court (nom de rom), version, exécutable attendu, CRC32 de l'exécutable (le CRC32 seulement indicatif, un autre exécutable n'est pas refusé) | ✅ `--list-games` (tableau) et `--list-games csv` ; les 91 jeux de `gameData.c` ; CRC32 du fichier entier de l'exécutable propre, quand il est connu ; MinGW et MSVC (voir journal) |
+| 127 | 28/10 | (relayée par la session « Image borne ») Amorcer le dossier d'écriture d'un jeu depuis un dossier de modèles, pas seulement depuis le dossier du jeu : les NVRAM d'une cabine link (LINK ID, siège) ne peuvent pas vivre dans le dossier du jeu, commun au solo et au link | ✅ `--seed-dir PATH` ou `[Paths] SEED_DIR` (relatif au dossier du chargeur, ou chemin complet), avec un dossier d'écriture seulement : au lancement du jeu, `<seed>\<jeu>` est recopié dans `WRITE_DIR\<jeu>`, sans jamais remplacer un fichier déjà là, une ligne de journal par fichier ; sans l'option rien ne change ; MinGW et MSVC, OutRun 2 ; branche `dev/seed-dir`, non poussée (voir journal) |
+| 126 | 28/10 | Merge avec upstream | ✅ `lindbergh-loader/linuxloader` `4ffa095` (3.0.13 : VF5, alignement de pile, GSEvo, pbuffers en FBO, libsegaapi complète, shaders Race TV et Initial D) fusionné dans `dev/ffbedition` (`0b3f5a9`) ; 15 fichiers en conflit résolus ; plantage d'OutRun au départ de la course causé par un correctif d'upstream sur les ELF déjà patchés, corrigé ; MinGW et MSVC, OutRun jusqu'en course ; non poussé (voir journal) |
+| 125 | 28/10 | Commit, push, une release, prévenir Image borne | ✅ rien de plus à commiter, déjà poussé jusqu'à `8752305` ; `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261028-njz3-win32.zip` ; Image borne prévenue (voir journal) |
+| 124 | 27/10 | D'autres utilisateurs disent que les pédales ne marchent pas : vérifier les axes analogiques dans le menu de test | ✅ le jeu lit bien ses axes (OutRun, INPUT TEST : `00H` à `FFH`, `7FH` à mi-course, volant `00H`/`7FH`/`FFH`) ; par vJoy et `controls.ini`, une pédale qui repose en haut de son axe donne `FFH` au repos, au milieu `7FH`, et sans `controls.ini` l'accélérateur attend l'axe 5 (absent sur vJoy et bien des volants) ; la capture de Tab > Contrôles n'ajoutait jamais `_INVERTED` ni `_SIDE`. Corrigé : la capture prend le mode d'après la position de repos, les barres montrent la pédale telle qu'elle est lue, les liaisons par défaut suivent le BFF (accélérateur Y−, frein Z−) ; vérifié avec vJoy dans INPUT TEST, MinGW (voir journal) |
+| 123 | 27/10 | Copier OutRun 2 et essayer en jeu les nouvelles réponses de la servoboard | ✅ démarrage (« Initializing the drive board », pas de faute), démo, course atteinte, DRIVE BOARD TEST MENU (il attend les 4 s de la recherche d'index par `FD`, comme sur la borne) ; mode agent caché, MinGW (voir journal) |
+| 122 | 27/10 | Initial D 5 : essayer son test du retour de force (menu de test) | ✅ passe tel quel : « CHECKING.... » environ 21 s, puis le menu ; CENTER, RIGHT et LEFT envoient leurs couples, sens justes ; MinGW et MSVC, mode agent caché ; aucune réponse de la carte n'est attendue, rien à brancher ; Initial D 4 pas essayé (voir journal) |
+| 121 | 27/10 | (signalée par la session « Driveboard émulation et force feedback ») La servoboard Sega émulée répond toujours un octet, la vraie quatre après `FA 00 10` ; relire DRIVEBOARD.md (exact, vérifié sur le matériel) et comparer avec l'émulation | ✅ réponses de `driveBoard.c` refaites d'après DRIVEBOARD.md : modes de réponse `FA 00 10`, `14`, `1F`, file de réponses, recherche d'index de 4,05 s, `tcflush` ; rejouées contre les relevés d'une vraie borne, identiques à la limite de la recherche près ; MinGW et MSVC ; Initial D 4 et 5 ne passent pas par là (demande 122) ; jeux de `driveBoard.c` pas relancés, aucune copie locale (voir journal) |
+| 120 | 27/10 | Commit et push, puis une release | ✅ poussé jusqu'à `2aab762` ; `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261027-njz3-win32.zip` (voir journal) |
+| 119 | 27/10 | (relayée par la session « Driveboard émulation et force feedback ») Choisir le périphérique de retour de force dans Tab > Contrôles > Retour de force : « Automatique » ou un périphérique branché, par son nom ; lui seul reçoit les effets, où que soit lu le volant ; changement en direct ; `[ForceFeedback] FFB_DEVICE`, réglable par `--set` | ✅ `FFB_DEVICE = AUTO` ou le nom SDL du périphérique (nom produit DirectInput sous Windows), comparé sans la casse ni les espaces autour ; Automatique tant qu'il est absent, repris dès qu'il est branché (règle du propriétaire pour tous les émulateurs) ; liste dans Contrôles, changement en direct ; essayé sur vJoy (voir journal) |
+| 118 | 26/10 | Nommer les lampes connues dans la liste des sorties, documenter les modes `_POSITIVE_SIDE` / `_NEGATIVE_SIDE` (retour d'un utilisateur d'OutRun 2 : pédales actives au repos, pas de retour de force, lampe Start) | ✅ lampes d'OutRun 2 nommées, guide des contrôles complété ; réponse rédigée pour l'utilisateur (voir journal) |
+| 117 | 26/10 | Commencer le link à deux bornes demandé par Image borne : OutRun 2, Hummer, Sega Race TV, Initial D 4 et 5 | ✅ côté loader : sockets non bloquantes par `fcntl`, pas d'erreur `WSAECONNRESET` en UDP, eth0 sur l'adresse de la borne ; réglages par borne transmis à Image borne ; essai à deux bornes à faire par Image borne ; Initial D 4 japonais pas pris en charge (voir journal) |
+| 116 | 26/10 | Demander aux sessions sm2-emu, Flycast et Supermodel d'afficher aussi les noms des variables à côté de l'option des sorties réseau, dans le même style, selon le jeu en cours | ✅ consigne envoyée aux trois sessions avec la capture et le code de référence (`drawOutputsList`) |
+| 115 | 26/10 | Afficher dans « Sorties et réseau » la liste, avec défilement, des variables que le jeu courant peut émettre et leur type | ✅ tableau Nom / Type / Signification / Valeur sous les ports, en jeu (voir journal) |
+| 114 | 26/10 | Ajouter les lampes manquantes : cartes Namco et Gaelco, écritures JVS bit par bit | ✅ les lampes de la carte Kickback des cinq jeux Namco qui en ont une, les sorties et les ports de bits Gaelco, `CMD_WRITE_GPO_BIT` (voir journal) |
+| 113 | 26/10 | Quelles sorties lampes sont disponibles pour chaque jeu (port 8000) ? | ✅ réponse : lampes JVS pour les sept jeux Lindbergh, rien pour les Namco et Gaelco, `RawDrive` partout ; trois trous relevés, comblés par la demande 114 |
+| 112 | 25/10 | Commit et push, release, prévenir Image borne pour mettre à jour les deux bornes | ✅ rien à commiter (poussé jusqu'à `e67aa54`) ; `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261025-4-njz3-win32.zip`, la première faite par `release.py` ; Image borne prévenue (voir journal) |
 | 111 | 25/10 | L'avertissement quand la copie des réglages dans le dossier d'écriture est plus ancienne | ✅ une ligne WARN au démarrage par fichier, `linuxloader.ini` et `controls.ini` (voir journal) |
 | 110 | 25/10 | Ajouter le suffixe des releases du jour (-2, -3…) | ✅ `RELEASE_SUFFIX` écrit dans `version.h` le temps du build de release, dans le titre et `--version` ; la procédure le calcule d'après les zips du jour (voir journal) |
 | 109 | 25/10 | Ajouter le journal de diagnostic des axes et des lectures Gaelco, faire une release, prévenir Image borne | ✅ `a121e39` ; `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261025-3-njz3-win32.zip` ; Image borne prévenue avec la marche à suivre (voir journal) |
@@ -111,13 +201,12 @@ Légende : ✅ fait et vérifié · 🔄 en cours · ⏳ à faire · ⚠️ fait
 | 98 | 24/10 | Le processus lancé attend la vraie fin après Test (AttractPlus attend avec `start /WAIT`) ; le menu passe de F10 à Tab, avec un réglage pour le couper ; puis une nouvelle release | ✅ le processus lancé devient un superviseur qui lance le jeu, le menu de test et le jeu à nouveau, chacun dans son processus ; Tab au lieu de F10 (jeu et sélecteur), `[Launcher] SETTINGS_MENU = false` le coupe ; essayé sur OutRun en fenêtre visible (voir journal) |
 | 97 | 24/10 | (relayée par Image borne) Build de release pour les bornes | ✅ `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261024-njz3-win32.zip` (commit `c55db17`) ; changements et comportements à surveiller envoyés à Image borne (voir journal) |
 | 96 | 24/10 | Trouver pourquoi Maximum Tune 3 et 3DX+ ne marchent pas en MSVC | ✅ deux causes, corrigées : le mode `rt` d'`fopen` devenait `rtb`, refusé par la bibliothèque C de MSVC (table des cinématiques jamais lue, cinématique de 0 image, caméra nulle) ; et un rival sans personnage recevait un point de départ fait de locales non initialisées. Les deux jeux se jouent en MSVC (voir journal) |
-| 95 | 23/10 | Commit ? « Attends d'avoir fait tous les jeux » | ✅ les manques de chaque jeu repris : cartes de Maximum Tune 3DX+ et son jeu sans lecteur ✅, Initial D 5 ✅ (FFB, menu de test, HUD, vJoy), Dead Heat ✅ (course MinGW et MSVC, menu de test, vJoy) ; courses de Maximum Tune 3 et 3DX+ en MSVC ⚠️ (cause cherchée, pas corrigée ; MinGW les joue) ; commit à faire |
-| 87 | 23/10 | Demander à windowsloader comment émuler le dongle USB de Cruis'n Blast 1.x | ✅ il ne l'a jamais étudié ; profil TeknoParrot ElfLdr2 / RawThrillsFNF sans réglage de dongle ; sa méthode : remplacer la fonction du jeu qui lit la clé |
+| 95 | 23/10 | Commit ? « Attends d'avoir fait tous les jeux » | ✅ les manques de chaque jeu repris : cartes de Maximum Tune 3DX+ et son jeu sans lecteur ✅, Initial D 5 ✅ (FFB, menu de test, HUD, vJoy), Dead Heat ✅ (course MinGW et MSVC, menu de test, vJoy) ; courses de Maximum Tune 3 et 3DX+ en MSVC corrigées ensuite (demande 96) ; commité depuis |
 | 86 | 23/10 | Modes d'affichage « plein écran fenêtré / borderless » et « borderless stretch » | ✅ `DISPLAY_MODE = BORDERLESS` et `BORDERLESS_STRETCH` (noms convenus avec windowsloader et la session Supermodel) ; `FULLSCREEN` devient un vrai plein écran à la résolution du jeu ; vérifié sur OutRun en fenêtre visible |
 | 85 | 23/10 | OutRun 2 SP SDX : cabine deluxe, sans doute une carte qui fait bouger la cabine en plus de celle du volant | ✅ carte de mouvement sur le second port série (`/dev/ttyS1`, `EMULATE_MOTIONBOARD`) : dans la description du jeu et dans « Cartes » (`SERIAL_2_PATH`) ; le port s'ouvre sur COM10 (115200 bauds), rien n'y passe pendant l'attract |
 | 84 | 23/10 | Dans la description des jeux, la carte d'E/S des contrôles et la carte moteur | ✅ dans le sélecteur et en tête de « Options du jeu » : « Controls on JVS board, Sega 837-14572, JVS 3.0 », « Motor board: Sega-like servoboard », carte de mouvement, Namco N2 et Kickback, carte d'interface Gaelco (libellés de windowsloader, traduits) |
 | 83 | 23/10 | Passthrough série des cartes moteur et du JVS dans « Options du jeu », avec le choix d'un port COM ; essais sur COM10 et COM11 (paire virtuelle, partagée avec windowsloader) | ✅ partie « Cartes » (Émulée / Vraie carte sur COMn) ; ports COM sous Windows ; JVS direct porté sous Windows ; OutRun SDX : carte moteur et JVS par COM10, faux boîtier sur COM11 (pièces vues dans le jeu) |
-| 82 | 23/10 | Commit et push, puis poursuivre par les jeux | ✅ `9858fbd`, `588769e` poussés ; lecteur-imprimante de cartes de Maximum Tune 3 émulé : carte neuve donnée, écrite, imprimée, enregistrée, relue à la partie suivante (journal) ; ⏳ fin de course, vJoy, 3DX+ |
+| 82 | 23/10 | Commit et push, puis poursuivre par les jeux | ✅ `9858fbd`, `588769e` poussés ; lecteur-imprimante de cartes de Maximum Tune 3 émulé : carte neuve donnée, écrite, imprimée, enregistrée, relue à la partie suivante (journal) ; fin de course, vJoy et 3DX+ faits à la demande 88 |
 | 81 | 23/10 | Page de réglages du jeu en cours dans F10, remplie selon le jeu lancé (lecteur de cartes de MT3, mode Pro de Battle Gear 4 côté windowsloader…) | ✅ onglet « Options du jeu », section `[Game.<nom court>]`, même disposition que windowsloader (convenue avec lui) ; options de MT3 et des jeux Lindbergh ; vérifié sur MT3, MinGW et MSVC |
 | 80 | 23/10 | Mettre à jour l'état des jeux dans `gameData.c` | ✅ Dead Heat Riders et Nirin en `WORKING` (« Working » dans le sélecteur) ; Maximum Tune 3 reste `NOT_WORKING` |
 
@@ -144,6 +233,2001 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
 | Gaelco Championship Tuning Race | ✅ course, boîte manuelle, FFB, menu Test | son émulé ; joué par vJoy |
 
 ## Journal de développement
+
+### Release 3.0.15 -10 du 18/11 (demande 204)
+- La fenêtre « Options du jeu » du picker (demande 197) commitée seule, `c4075ec`, et poussée sur
+  `origin/dev/ffbedition`. La -10 en est construite, dans un worktree détaché : `version.h` à 3.0.15 avec
+  `RELEASE_SUFFIX "-10"`, MinGW (Ninja, Release), 55 avertissements comme la -9. Worktree retiré ensuite.
+- `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261118-10-njz3-win32.zip`, 18 590 294 octets, SHA-256 du
+  zip `f4a00d88df1b3c22ffb1538cb6406e78a1ef541e097221debfcf7631ff762c7d`, de `linuxloader.exe`
+  `9ccb0f4a1ae42b9f0a16bfc458abad38f620e7475e84a99996c02d6a93fd728f` ; mêmes 20 fichiers que la -9, `ll-deps`
+  repris de la -9 ; seuls changent `linuxloader.exe`, `lang/fr.po` et `lang/linuxloader.pot` (remis en LF).
+- Vérifié depuis le zip extrait, en mode agent caché : `--version` « linuxloader-v3.0.15-ffbedition-20261118-10-njz3 » ;
+  `--list-games` identique à la -9 ; Cruis'n Blast à 60 i/s, pièce et Start, choix de la course ; Race TV à
+  60 i/s jusqu'à l'écran CRIWARE. Pas essayé : la fenêtre d'options du picker depuis le zip, les autres jeux, les
+  bornes.
+- Image borne prévenue ensuite (demandé par njz3) : chemin, empreintes, nouveauté ; rien d'urgent, la -9 suffit pour Cruis'n Blast ; si le propriétaire la veut, même procédure que la -9, la -9 sauvegardée. Bornes encore sur la -9.
+- Retour d'Image borne (18/11, accord de njz3) : -10 posée sur les deux bornes (SHA-256 du zip et de l'exe vérifiés,
+  `--version` « linuxloader-v3.0.15-ffbedition-20261118-10-njz3 ») ; les 20 fichiers de la -9 sauvegardés dans
+  `_sauvegardes\linuxloader-3.0.15-9-avant-10-20261118` (empreintes vérifiées) ; ini, `controls.ini`, lanceurs et
+  dossiers d'écriture inchangés. Pas essayée en jeu sur les bornes.
+
+### Cruis'n Blast depuis AttractPlus : fichiers et dossiers d'écriture (demande 203)
+- Le propriétaire veut lancer Cruis'n Blast par le loader depuis AttractPlus, et retirer du dossier du jeu les
+  fichiers ajoutés hors `racefiles.txt` : le plugin FFB (`FFBPlugin.*`, `MetroFramework.dll`, `winmm.dll`,
+  `SDL2.dll`), TeknoParrot (`teknoparrot.ini`, `TeknoParrot\`), `fmod.dll` et `fmodstudio.dll`.
+- Aucun n'est utilisé par la -9 : le jeu charge `libfmod.so.7` et `libfmodstudio.so.7` de `utils\`
+  (`symbolResolver.cpp`). `rawthrills\` (cpuinfo, udev, usbflash), `tmp\`, `eeprom.bin` et `sram.bin` sont créés
+  par le loader dans le dossier d'écriture.
+- Vérifié ici, la -9 extraite du zip, sur un dossier réduit à ce qu'Image borne garde (`game`, `env`, `g5`,
+  `origfiles`, `programs_dec`, `utils` en jonctions, `pmuser`, `*.ppm`, `GeneralPurposeStateMachine.txt`,
+  `racecrc.txt`, `racefiles.txt`, `version.txt`), un dossier d'écriture neuf et `--seed-dir` contenant
+  `cruisnblast\pmuser\adj\save\net` de `cb_link1` (Network On) : « Link: … 192.168.1.107 », 60 i/s, voiture,
+  « Starting race with 1 human(s), 9 AI », course à Londres. Le solo n'attend pas de partenaire avec Network On.
+- Une première extraction de la -9 (`z9`, scratchpad) était incomplète, sans `ll-deps` : le zip est intact
+  (`unzip -t`, 20 fichiers, comme posé par Image borne), extraction refaite (`z9b`).
+- Conseil envoyé à Image borne :
+  - copier une fois `Saves\linuxloader_cruisnblast\cruisnblast\`, déjà étalonné et réglé, sans les journaux,
+    dans `Saves\linuxloader<CAB_ID>\cruisnblast\` (link, tel quel) et `Saves\linuxloader_single\cruisnblast\` ;
+  - pour le solo, Network Off dans le menu, réglé une fois par `RunLinuxLoaderGame.cmd` ;
+  - `SEED_DIR` seulement si les dossiers d'écriture sont vidés de temps en temps ;
+  - les fichiers retirés déplacés en sauvegarde plutôt qu'effacés (TeknoParrot ne lancera plus le jeu sans eux).
+- Fait par Image borne le 17/11, sur les deux bornes et dans `gameassets` :
+  - AttractPlus : la ligne retirée des 13 listes TeknoParrot, ajoutée à ArcadeLoaders (LinuxLoader) et à
+    ArcadeLoadersMulti (LinuxLoaderMulti) ;
+  - une ligne CruisnBlast dans `RunLinuxLoaderGame.cmd` et `RunLinuxLoaderLinkGame.cmd` ;
+  - modèles link dans `Emulators\linuxloader\saves_link_cab1|2\cruisnblast` (Network On, ID 1 et ID 2), amorcés
+    par `--seed-dir` ;
+  - solo : `Saves\linuxloader_single\cruisnblast` posé à la main (Network Off), sans modèle dans l'image : sur une
+    image neuve, le premier lancement solo repasse par l'étalonnage ;
+  - essayé par les lanceurs, en solo et en link à deux.
+
+### Cruis'n Blast sur les bornes, seul et en link (demande 202)
+- Le jeu y était déjà, identique sur les deux bornes : `C:\Racecab\Games\Cruisn Blast 1.25 - Raw Thrills PC
+  based` (11,94 Go), lancé par TeknoParrot depuis AttractPlus. Son `game` a la même empreinte que le nôtre
+  (`CDB5F6B6…`, le dump déchiffré) ; `game.Backup Original` (`59289CE9…`) est la version chiffrée, que le loader ne
+  reconnaît pas. Pare-feu Windows désactivé sur les deux bornes.
+- Lancement par Image borne, avec l'accord du propriétaire, depuis `C:\Racecab\Emulators\linuxloader` :
+  `linuxloader.exe "...\game" --write-dir C:\Racecab\Saves\linuxloader_cruisnblast`, rien d'écrit dans le dossier
+  de TeknoParrot, AttractPlus pas touché.
+- Seul sur racecab1 : 60 i/s en 1920x1080, course à Londres, retour de force, sortie par Échap. Au premier lancement
+  de chaque borne, étalonnage du volant et du gaz (fait par vJoy : X 1.0 puis 0.0, Y 0.0 puis 0.5, Start entre
+  chaque étape). « Serial Number mismatch. audit=99999 Dongle=12648430 » dans `errorlog.txt` seulement (dongle émulé
+  0xC0FFEE contre l'audit de TeknoParrot) : rien à l'écran, ne bloque pas le link.
+- Menu de l'opérateur : Test tenu 1,5 s l'ouvre (un appui bref ne suffit pas) ; Scroll Down = `Down` de
+  `[Driving]`, sur les bornes ViewChange (vJoy 5, aussi sur `BUTTON_DOWN`), appui de 80 ms par ligne ; Test choisit
+  ou bascule On/Off ; Service revient. Machine ID affiché de 1 à 8 : « ID 1 » (`val = 0`) sur racecab1, « ID 2 »
+  (`val = 1`) sur racecab2 ; Network On des deux côtés. « Machine will reboot after leaving this menu » : pas de
+  redémarrage sous le loader, quitté par Échap et relancé.
+- Link : « Link: Cruis'n Blast's address is this PC's » 192.168.1.4 (racecab1) et 192.168.1.5 (racecab2) ; chacune
+  « Connected to machine id » de l'autre en quelques secondes ; pièce et Start sur racecab1 : « LINKED GAME
+  STARTING / Player 1 vs Player 2 » sur racecab2, qui rejoint ; photo « LOOK UP! » (pas de webcam : mire), course
+  à Londres, « Starting race with 2 human(s), 8 AI » des deux côtés, PLAYER1 et PLAYER2 au classement des deux ;
+  760 et 747 paquets de retour de force ; sortie par Échap des deux côtés.
+- Pas fait : lancer Cruis'n Blast par le loader depuis AttractPlus (il y passe toujours par TeknoParrot).
+
+### Release 3.0.15 -9 du 17/11 (demande 201)
+- Depuis `30c5982` (Cruis'n Blast 1.25 et son link), construite dans un worktree détaché propre : la fenêtre
+  d'options du picker (demande 197, pas commitée) n'y est pas. `version.h` du worktree à 3.0.15 avec
+  `RELEASE_SUFFIX "-9"`, MinGW (Ninja, Release), 55 avertissements, aucun dans `cruisnBlast.c` ni dans le code
+  du link. Worktree retiré ensuite.
+- `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261117-9-njz3-win32.zip`, 18 591 030 octets, SHA-256 du zip
+  `1e98e5dd09e7c5db9261c7465df2ebde0cd348417d39b7c053a870de4f9b9f45`, de `linuxloader.exe`
+  `0c417015459fde8da281b61a574b0a622ba0537c3753a69b218551e0806f8bcb` ; mêmes 20 fichiers que la -8, `ll-deps`
+  repris de la -8. Le checkout du worktree donnait `lang/` en CRLF : remis en LF comme les releases précédentes
+  (`fr.po` ne diffère de la -8 que par deux fins de ligne).
+- Vérifié depuis le zip extrait, en mode agent caché : `--version` « linuxloader-v3.0.15-ffbedition-20261117-9-njz3 » ;
+  96 lignes à `--list-games`, dont `cruisnblast` ; Cruis'n Blast à 60 i/s, pièce et Start, choix de la course ;
+  Race TV à 60 i/s jusqu'à l'écran CRIWARE. Pas essayé : les autres jeux, les bornes.
+- Image borne prévenue : chemin, empreintes, nouveautés ; Cruis'n Blast n'est pas sur les bornes (12 Go, à copier
+  seulement avec l'accord du propriétaire) ; pour le link : Network on et machine ID 0 / 1 dans le menu de chaque
+  borne, pare-feu ouvert à `linuxloader.exe` (UDP 46500, TCP 46516, UDP 46532) ; garder la -8 en sauvegarde.
+- Retour d'Image borne (17/11, accord du propriétaire, qui a choisi « la -9 seule ») : -9 posée sur les deux bornes
+  dans `C:\Racecab\Emulators\linuxloader` (SHA-256 du zip vérifié, 20 fichiers, réglages inchangés, `--version`
+  « linuxloader-v3.0.15-ffbedition-20261117-9-njz3 », même `linuxloader.exe` sur les deux) ; la -8 sauvegardée
+  dans `C:\Racecab\_sauvegardes\linuxloader-3.0.15-8-avant-9-20261117` (MD5 vérifiés).
+- Essai sur racecab1, 1920x1080, au banc vJoy : Dead Heat, Initial D 5 et Race TV en plein écran (60 i/s pour
+  Initial D 5 et Race TV), retour de force reçu (35, 32 et 470 paquets), aucune boîte d'erreur, sortie par Échap.
+- Pas essayé : racecab2 en jeu (mêmes fichiers par empreinte) ; Cruis'n Blast et son link, le jeu n'étant pas
+  copié sur les bornes (12 Go).
+
+### Le link de Cruis'n Blast (demande 200)
+- Le fork n'en fait rien. Le jeu a son propre link (g5 : `UNet`, `CNet`, `GNet`) : réglages du menu de l'opérateur
+  `networked` (Network on/off), `machineID` (0 à 7, distincts), et en mode dev `netchannel` et `netStaticIP` (on par
+  défaut : il écrirait `/etc/network/interfaces` en 192.111.<canal>.<id>, sans effet ici). Sauvés dans
+  `pmuser/adj/save/net/<nom>.0/1/2.txt`, trois copies écrites ensemble : 0x14, SHA-1 du texte, sa longueur, le
+  texte (`val = …`).
+- Le jeu prend son adresse d'eth0 (ioctl), y ouvre un socket UDP 46500, trouve les bornes de son canal
+  (« Connected to machine id »), puis l'hôte d'une course écoute en TCP (46516) et les autres s'y connectent.
+- Ici à deux copies (`games/cb_link1`, `cb_link2` : jonctions vers `games/cruisnblast`, `pmuser` copié ; machine ID
+  0 / 1, Network on, `LOCAL_LINK_ADDRESS` 127.0.0.2 / .3), pilotées ensemble (`cb_duo.py`, scratchpad) : reliées
+  dès le démarrage, « Up to 2 can play » ; pièces et Start sur les deux : « JOIN IN NOW! » chez l'autre, « Linked
+  Game Starting », choix de la course, voiture, photo échangée, « Starting race with 2 human(s), 8 AI », course à
+  Londres, PLAYER1 et PLAYER2 au classement. Rien à changer pour ça.
+- Pour deux PC : eth0 restait 127.0.0.1 (le jeu seul). Maintenant, Network on (`cruisnBlastLinked`, le fichier lu par
+  le dossier d'écriture), eth0 est l'adresse du PC sur son réseau (`sharedLanAddress`), comme pour Maximum Tune 3.
+  Vérifié ici sur une copie seule : « IP is 192.168.1.134 », socket UDP créé. Pas essayé à deux PC.
+- Sur les bornes, il faudra : Network on et des machine ID différents dans le menu de chaque borne ; UDP 46500 et
+  les ports TCP de l'hôte ouverts au pare-feu pour le loader.
+
+### Cruis'n Blast 1.25 depuis le fork d'aderumier (demande 198)
+- Branche `rawthrills` d'aderumier (SPiRiT, CC BY-NC-SA 4.0) : 84 commits, environ 60 jeux (Raw Thrills, IGS, Namco,
+  Teamplay, Global VR...), tous pour la version Linux du loader (LD_PRELOAD, X11/GLX, evdev) ; leur guide Windows ne liste
+  que des jeux Lindbergh. Choix de l'utilisateur : porter Cruis'n Blast vers notre loader Windows, avec leur code comme
+  modèle.
+- Le jeu : `\\racecab1\C\racecab\Games\Cruisn Blast 1.25 - Raw Thrills PC based` copié dans `games/cruisnblast` (sans
+  le dossier TeknoParrot) ; `game` est le programme tel que l'enveloppe HASP l'a déchiffré en mémoire (CRC du fichier
+  0xb919dbd6, celui du fork ; CRC partiel 0xddaf18ba), `game.Backup Original` l'original chiffré.
+- Fait (rien de commité) :
+  - `gameData.c` : `CRUISN_BLAST` (0xddaf18ba), en `NOT_WORKING` ; `patch.c` appelle `cruisnBlastInstall`.
+  - `hardware/rawthrills/cruisnBlast.c` (d'après le fork) : le dongle HASP répondu dans le jeu (`hasp_*`, `Dongle*`, et
+    les remplaçants du dump à 0x0804829a/833c/842a), sa mémoire de 128 octets gardée dans `dongle_memory.dmp` ; les
+    chemins de la borne (`/pm` = dossier du jeu, `programs_enc` → `programs_dec`, `pmuser`, `/mnt/usbflash`,
+    `/etc/udev`) par une réécriture des chemins dans `ConvertPath` (`sharedSetPathRewrite`) ; `/proc/cpuinfo` lu par
+    `open` (la vitesse du processeur de ce PC, du registre) ; les cartes de la borne coupées (`Wheel_*`,
+    `pmrt_usb_*`, `io_usbdev_init`, `read_thread_func`...) ; le gestionnaire de caméras des pistolets IR
+    (`cmgr_thread_main`) arrêté.
+  - `libcMoreBridge.cpp` (l'en-tête existait depuis octobre) : les variantes `_chk` de la glibc, les chaînes larges à
+    `wchar_t` de 32 bits (`wcstok`, `swscanf`, `fwprintf`...), `iconv`, `uname`, `sysinfo`, `getrlimit`, `mprotect`,
+    les tables de montage et de connexion vides, et les alias `__isoc99_sscanf`, `__sysv_signal`...
+  - `rawThrillsBridge.cpp` : 22 fonctions OpenGL 3 en cdecl (`glBlitFramebuffer`, blocs d'uniformes, binaires de
+    programmes...).
+  - ALSA (pour FMOD) : la liste des sorties (`snd_device_name_hint`), `hw_params_sizeof`, `set_rate`, `nonblock`...
+  - `clock_gettime` : `CLOCK_MONOTONIC` et les autres horloges (seule `CLOCK_REALTIME` marchait : FMOD échouait).
+  - `symbolResolver.cpp` : une bibliothèque Linux chargée une seule fois par fichier (libfmod.so.7 l'était deux fois,
+    par le jeu et par libfmodstudio).
+  - `elfLoader.cpp` : un programme sans sections (une copie mémoire) a la place de son ancien tas, 256 Mo après lui,
+    rendue utilisable : il y garde des pointeurs (le jeu écrivait à 0x0C2503A0).
+  - Outils : `LL_FAULTS=1` écrit chaque violation d'accès avec sa pile ; en mode agent le journal n'est plus en
+    tampon ; les échecs de compilation et d'édition de liens GLSL sont au journal ; un symbole manquant est écrit en
+    WARN, sans boîte d'erreur en mode agent.
+- Où il en est : le jeu ouvre sa fenêtre (1360x768), FMOD et ALSA démarrent, les shaders se chargent (le jeu garde ses
+  programmes compilés en `.bin`) ; il s'arrête sur 20 ressources `.g5` non chargées (polices, `screen_global`,
+  `cameras_basic`, pourtant présentes dans `g5/race/data/g5`), puis `std::bad_alloc`. Restent aussi : le son SDL 1.2
+  (`Mix_OpenAudio` : notre SDL 1.2 n'a pas de son), `iconv` à l'emplacement de GOT 0x08a4e00c (pas dans les
+  enregistrements de l'enveloppe), les entrées (carte RIO : volant et pédales sur les entrées GUN0 X/Y du moteur), le
+  retour de force (`Wheel_Set`), la résolution (`ParseCommandLineArgs`).
+- Suite (16/11, soir) :
+  - Les ressources ratées et le `std::bad_alloc` : l'espace d'adressage du processus (32 bits, 4 Go) est plein, 3,8 Go
+    engagés : 341 Mo d'images (DLL), 3 Go privés en 231 blocs de 4 à 16 Mo. Le `malloc` du jeu n'en tient que 137 Mo,
+    ses `mmap` presque rien ; il a donné 1,2 Go au pilote OpenGL (700 Mo de textures compressées, 256 Mo de tampons,
+    205 Mo de textures). C'est le pilote OpenGL 32 bits de NVIDIA qui en garde des copies dans le processus, environ
+    2,5 fois. Sous Linux, sur la borne d'origine, la même chose tient.
+  - Essayé : Zink (l'OpenGL de Mesa sur Vulkan, `LL_ZINK=1`, le code existait, désactivé) ; avec les corrections GLSL du
+    fork (sortie `out_Bloom` à côté de `gl_FragData`, listes d'initialisation, `GL_ARB_gpu_shader5`, `#version 120`),
+    tous les shaders passent, mais la mémoire manque encore plus tôt (vers 7 s ; « NVVM compilation failed » aussi).
+  - Corrigé en chemin (servent à tous les jeux) : les piles des fils POSIX étaient engagées en entier
+    (`_beginthreadex` sans `STACK_SIZE_PARAM_IS_A_RESERVATION`) : réservées, au plus 32 Mo ; la place de l'ancien tas
+    ramenée à 64 Mo.
+  - Outils ajoutés : `LL_ALLOCS=1` (allocations de 4 Mo et plus, `mmap` de 1 Mo et plus, données données au pilote
+    OpenGL), une carte de l'espace d'adressage au journal à `abort()` et au premier `malloc` raté.
+  - Le jeu va jusqu'à sa course de démo (Madagascar) avant d'être à court. Pistes : faire charger moins au jeu ;
+    un rendu dans un processus 64 bits à part ; voir comment TeknoParrot, qui fait tourner ce jeu sur les bornes, s'y
+    prend.
+- Suite et fin (17/11) :
+  - TeknoParrot (`ElfLdr2\BudgieLoader.exe`) est aussi un processus 32 bits (msys, `regal32.dll`, `TPGfx.dll`) : code
+    fermé, pas regardé de plus près.
+  - La vraie cause : 2,7 Go en 184 segments de 15 Mo du tas du CRT, appelés par `SDL_malloc` (trouvé en interceptant
+    `NtAllocateVirtualMemory`, `LL_ALLOCS=1`, et un exe lié sans `-s`). FMOD ouvre sa sortie ALSA non bloquante et
+    écrit sans arrêt ; notre `snd_pcm_writei` mettait tout dans la file du flux SDL3, sans limite ni `-EAGAIN`.
+    Corrigé (`alsa2sdl.c`) : au plus la taille du tampon, `-EAGAIN` en non bloquant, l'attente sinon ; sans
+    périphérique, la file vidée au rythme du son. Le pilote OpenGL n'y était pour rien (les 2,5 fois étaient ce tas).
+    L'essai de Zink reste possible (`LL_ZINK=1`, avec les corrections GLSL du fork pour ce jeu), pas nécessaire.
+  - Commandes (`cruisnBlast.c`, d'après le fork) : `io_rio_loop` accroché (MinHook), les entrées du moteur
+    (`io_get_input_analog`, `io_get_input_digital`, `io_input_analog_update`, le drapeau de `io_new_data_present`)
+    nourries de l'état JVS du loader : `ANALOGUE_1` volant (0x173), `ANALOGUE_2` accélérateur (0x174), `ANALOGUE_3`
+    ou `BUTTON_1` frein, `BUTTON_2` vue, `BUTTON_3` musique, `START`, `SERVICE`, `TEST`, Haut/Bas (volume et menus),
+    les deux monnayeurs (une impulsion de 80 ms par pièce).
+  - Retour de force : `Wheel_Set(force)` en trames 80/81/83/84 du modèle de la carte servo (comme les Gaelco) ;
+    menus : un quart du centrage demandé (0x08babbac), course : la force du jeu et ses effets allumés (0x09c28504).
+  - Son SDL 1.2 (`sdl12Bridge.c`, pour le SDL_mixer du jeu, ses sons de menu) : de vrais `SDL_RWops` sur nos fichiers,
+    `SDL_LoadWAV_RW` (PCM), `SDL_BuildAudioCVT`/`SDL_ConvertAudio` (SDL3), `SDL_OpenAudio` avec le callback du jeu sur
+    un flux SDL3, pause, verrou, `SDL_MixAudio`.
+  - Picker : `game` ajouté aux noms de programmes ; le jeu en `WORKING`.
+  - Vérifié en mode agent (caché) : premier lancement, calibrage du volant (gauche 1023, droite 0) et des pédales, menu
+    Diagnostics ; puis attract « PRESS START », deux pièces, Start, l'écran de la photo (sans caméra : une mire),
+    course à Londres à 147 km/h, 60 i/s, forces constantes de 0,6 à 0,94 envoyées au volant. Pas essayé : la fenêtre
+    affichée et le plein écran, un vrai volant, le son à l'oreille, les bornes.
+  - Pas de régression : Dead Heat, Nirin, Maximum Heat 3D (eux aussi en SDL 1.2), Race TV, Initial D 4 Export,
+    Maximum Tune 3DX+ à 60 i/s (Nirin 55) avec leurs images. MinGW et MSVC compilent.
+- Pas de régression vue : Race TV, Dead Heat, Initial D 4 Export et Maximum Tune 3DX+ à 60 i/s avec leurs images.
+
+### Options du jeu depuis le picker (demande 197)
+- Demandé par njz3 via la session Windows loader Berstett, sur le modèle de windowsloader (`3800c6a`). Ici la table des
+  options (`config/gameOptions.c`) et la page « Options du jeu » (`guiGameOptions.cpp`) étaient déjà dans le même exe
+  que le picker : rien à déplacer.
+- Picker (`picker.cpp`) : sur la fiche d'un jeu reconnu, le bouton « Options du jeu (O) », la touche O ou Y à la
+  manette ouvrent une fenêtre avec la page du menu en jeu (mêmes options, mêmes aides), dans un enfant
+  `ImGuiChildFlags_NavFlattened` (le clavier et la manette passent des options aux boutons). Les réglages sont ceux du
+  jeu, lus comme lui (`loadGameConfigFile`, `config.c`) : le fichier avec lequel le picker le lance (`linuxloader.ini`
+  du dossier du jeu, `<nom court>.ini` ou `<dossier>.ini` à côté du loader, sinon `linuxloader.ini` du loader), sa
+  section `[Game.<nom court>]` par-dessus les clés générales ; ceux du picker sont gardés à part pendant ce temps et
+  remis à la fermeture. « Sauvegarder » écrit `[Game.<nom court>]` (options et cartes) dans ce fichier ; « Fermer »,
+  Échap ou B ferment sans sauvegarder (sauf si une liste est ouverte, qui les prend) ; tant que la fenêtre est ouverte,
+  Entrée, les flèches et les tuiles ne lancent ni ne changent le jeu, Tab n'ouvre pas les réglages. La page, en mode
+  picker, n'écrit pas « (au prochain lancement) » à chaque option mais une ligne « Pris en compte au prochain lancement
+  du jeu. ». L'aide du picker cite O. Trois textes traduits (`fr.po`, catalogue refait par `update-translations.sh`).
+- Dossier d'écriture (demandé ensuite par njz3, via la même session) : le picker trouve le fichier comme le jeu
+  (`mainShared.c`, `writeDir.c`, `config.c`) : le fichier de lancement (celui que le picker passe par `-c`, sinon
+  `linuxloader.ini` du loader) ; s'il a un `[Paths] WRITE_DIR` (relatif au dossier du loader), le `linuxloader.ini` à
+  la racine du dossier d'écriture ; puis `<nom court>.ini` à côté d'un `linuxloader.ini` s'il existe. Copie pas encore
+  faite : les valeurs sont lues dans le fichier de lancement, et la copie en est faite à la première sauvegarde, comme
+  au lancement du jeu ; le fichier d'origine n'est alors jamais modifié. Un dossier d'écriture qui ne peut pas être
+  écrit (vérifié comme au lancement, `writeDirUsable` : le dossier fait, un fichier écrit puis effacé) : le jeu lirait
+  les fichiers d'origine, la fenêtre les lit aussi, « Sauvegarder » est grisé et la fenêtre dit « Rien n'est
+  sauvegardé : le dossier d'écriture ne peut pas être écrit. ». La fenêtre affiche le fichier lu et écrit, et le
+  dossier d'écriture. Quatre textes traduits. Ouvrir la fenêtre fait le dossier d'écriture s'il n'existe pas (comme un
+  lancement).
+- MinGW et MSVC compilent ; picker ouvert dans un dossier à part : le bouton et l'aide s'affichent, en français. La
+  fenêtre elle-même n'a pas été essayée : SDL ne prend ni les touches ni les clics envoyés à une fenêtre sans le focus,
+  et je n'ai pas pris le focus du bureau. À essayer à la main.
+
+### Release 3.0.15 -8 du 14/11 (demande 196)
+- Depuis `edef2f0` (la -7 et la correction d'Initial D en rendu hors écran). MinGW, 53 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261114-8-njz3-win32.zip`, 18 558 264 octets, SHA-256 du zip
+  `600b61be6664da580e6c6893f64f529b13bc6684e56e0d76a88c1a0c559adfec`, de `linuxloader.exe`
+  `00e7d32cadd1aca2d95e0ba2edd73c73b4092623dd3bac2fcff5776ddb5370ec` ; mêmes 20 fichiers que la -7, seul
+  `linuxloader.exe` change.
+- Vérifié depuis le zip (mode agent caché, donc hors écran) : `--version` « linuxloader-v3.0.15-ffbedition-20261114-8-njz3 » ;
+  Initial D 4 Export, 4 Japon et 5 Export, 40 s chacun à 60 i/s, images comme fenêtre visible (avec la -7 : noires) ;
+  Dead Heat 120 s, captures comme la -7 ; Race TV avec `FFB_CONSTANT_GAIN = 50` et `FFB_DAMPER_GAIN = 200` : couple
+  0,1467 pour 0,2933, damper 0,0926. Deux premières mesures de Dead Heat à 36 et 44 i/s : la charge du PC (GPU pris par
+  une autre session), refaites dans l'autre ordre, -7 et -8 à 59 à 60 i/s. Pas essayé : un vrai écran en 1024x768, les
+  bornes.
+- Essai d'Image borne (14/11, accord du propriétaire) : -8 posée sur les deux bornes, la -7 gardée dans
+  `_sauvegardes\linuxloader-3.0.15-7-avant-8-20261114`, aucun réglage changé. Racecab2, bureau en 1024x768, écran
+  Philips seul, lancé comme AttractPlus, environ 60 s de conduite par vJoy puis Échap :
+  - Initial D 4 Export Rev D, Initial D 4 Rev B, Initial D 5 Export 2.0 : image (luminosité de l'écran 51 à 54, 0 avec
+    la -7), 60 i/s, 63 effets FFB reçus par vJoy, sortie par Échap ;
+  - Dead Heat (52 i/s, comme la -7) et Race TV (60 i/s) : comme avant ;
+  - mode d'écran resté en 1024x768, aucune boîte d'erreur.
+- En 640x480 (racecab2, racecab1 occupé ; `SetCRT31_640x480p`, puis retour en 1024x768), même essai : Initial D 4
+  Export Rev D, 4 Rev B et 5 Export 2.0 s'affichent (luminosité de l'écran 36 à 42, 0 avec la -7), 60 i/s, 32 effets
+  FFB, sortie par Échap, mode resté en 640x480, aucune boîte d'erreur.
+- Pas encore fait : la confirmation à l'œil du propriétaire sur l'écran Philips.
+
+### Initial D noir sous 1360x768 (demande 195)
+- Signalé par Image borne : sur les deux bornes, écran Philips seul en 1024x768 (et 640x480 le 12/11), Initial D 4
+  Export Rev D, Initial D 4 Rev B et Initial D 5 Export 2.0 tournent à 60 i/s et quittent par Échap, mais leurs
+  captures sont noires ; les 13 autres jeux du loader s'affichent ; en 1920x1080 (octobre), Initial D s'affichait.
+- Cause : un écran (ou une fenêtre) plus petit que l'image du jeu, 1360x768 pour Initial D, fait passer au rendu hors
+  écran (`blitStretch`, « Offscreen rendering ») : le jeu dessine dans `fboId`, que `blitPresent` met à l'échelle de
+  la fenêtre ; les `glBindFramebuffer(EXT)` du jeu vers la fenêtre (0) sont redirigés vers `fboId`. Initial D rend
+  par des pbuffers GLX, émulés par des FBO (`pbufferEmu.c`, depuis le 28/10) ; quand il revient à la fenêtre,
+  `pbufferBindDrawable` faisait `glBindFramebuffer(GL_FRAMEBUFFER, 0)` lui-même, sans la redirection : la scène allait
+  dans la vraie fenêtre, effacée par la copie de `fboId`, resté noir. C'est aussi pourquoi le mode agent caché (toujours
+  hors écran) donnait des captures noires pour Initial D 4 et 5. Pas une régression de 3.0.15 : la 20261103 l'a aussi.
+- Correction : `pbufferBindDrawable` rend la fenêtre par `blitRedirectFramebuffer(0)` (inchangé quand le jeu dessine
+  dans la fenêtre).
+- Vérifié en mode agent caché (le même rendu hors écran) : Initial D 4 Export, 4 Japon et 5 Export, captures de
+  1360x768 comme fenêtre visible (avant : luminosité 0,0 ; après : 9 à 244 selon la scène). Sans la correction, en
+  fenêtre de 1024x768 et 640x480 avec `WIDTH`/`HEIGHT` à cette taille, Initial D 4 Export s'affiche (pas de hors
+  écran) : réglage de secours possible sur les bornes. MinGW et MSVC. Pas essayé : un vrai écran en 1024x768 (pas de
+  changement de mode d'écran ici), les bornes.
+
+### Release 3.0.15 -7 du 12/11 (demande 193)
+- Depuis `40b80ef` (fusion d'upstream 3.0.15), numéro 3.0.15 d'upstream. MinGW, 53 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261112-7-njz3-win32.zip`, 18 558 278 octets, SHA-256 du zip
+  `e3aabe69413f6db98ebbbdf77fe50124e4e16c50c0a1b0bd45a9f2222f00b520`, de `linuxloader.exe`
+  `bf6137f7d32b1c2e901cd7e4c69037913430b568ebba292f48d75797aefcf18f` ; mêmes 20 fichiers que la -6, seul
+  `linuxloader.exe` change. Même code que le build `-mergetest` de la demande 192 (seul le nom change).
+- Vérifié depuis le zip (mode agent caché) : `--version` « linuxloader-v3.0.15-ffbedition-20261112-7-njz3 » ; Race TV,
+  60 s de partie avec `FFB_CONSTANT_GAIN = 50` et `FFB_DAMPER_GAIN = 200` : couple 0,1441 pour 0,2882 demandé, damper
+  0,0926 ; Dead Heat 120 s à 59,97 i/s, captures comme la -6 (noires pendant le démarrage, puis l'attract). Pas
+  essayé : le ressort et le sinus, un volant. Pas déployée sur les bornes, qui ont toujours la 20261103.
+
+### Build de test de la fusion pour racecab1 (demande 192)
+- Depuis `40b80ef` (fusion d'upstream 3.0.15, poussé). MinGW, 53 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261112-mergetest-njz3-win32.zip`, 18 558 280 octets, SHA-256
+  du zip `4c55b4a56f2eaf3d13e1583a965559cf6929cf79c561c0bfe1fe9c9557086726`, de `linuxloader.exe`
+  `aa7519e86e46037e7043a964762ab4a83e28884f7529a7c571cf79f7462ab97d` ; mêmes 20 fichiers que la -6, seul
+  `linuxloader.exe` change. Numéro 3.0.15 (celui d'upstream), suffixe `-mergetest` : build de test, pas une release.
+- Vérifié depuis le zip : `--version` « linuxloader-v3.0.15-ffbedition-20261112-mergetest-njz3 » ; Race TV en mode agent,
+  60 s de partie : couple 0,1698 (celui des trames du jeu), damper 0,0463, comme la -6.
+- Demandé à Image borne, sur racecab1 seulement et avec l'accord du propriétaire, en gardant la version actuelle :
+  démarrage et attract de Race TV, Initial D 4 et 5 Export, Dead Heat (webcam), OutRun 2 ; une partie au volant ; les
+  gains `FFB_CONSTANT_GAIN = 50` et `FFB_SPRING_GAIN = 0` ; le mode Chihiro d'OutRun 2 s'il est utilisé.
+- Résultat d'Image borne (12/11, accord du propriétaire limité à l'attract) : build décompressé à part
+  (`C:\Temp\ll-test\ll`), installation et racecab2 pas touchées, chaque jeu lancé comme `RunLinuxLoaderGame.cmd` (même
+  `--write-dir`), version installée puis build de test, capture vers 85 s. Comparé à la version installée, qui est la
+  20261103 (ni la -5 ni la -6 n'ont été posées sur les bornes) :
+  - Race TV, Initial D 4 Export, Initial D 5 Export, OutRun 2 SP SDX : attract, 60 i/s des deux côtés, même son
+    (FAudio 2 canaux, 48 kHz) ; OutRun 2 de la borne n'est pas la version Chihiro.
+  - Dead Heat : attract, 44 à 58 i/s (installée) et 46 à 53 (test) ; la DV20 donne des images noires dans les deux
+    (luminosité 0, salle ou webcam).
+  - Journaux : rien de nouveau ; la même erreur GL `0502` de `predrawFilterShader` dans OutRun 2 des deux côtés ; le
+    build de test ajoute « The game's program ended (exit code 0) ». Les deux versions préviennent que les ini du
+    dossier d'écriture sont plus vieux que ceux du dossier du loader (pas lus).
+  - explorer.exe relancé par Windows à l'Alt+F4 d'Initial D 5 avec la version installée, pas avec le build de test.
+  - Pas essayé : une partie au volant, les gains du FFB.
+  - Journaux et mosaïque des captures copiés par Image borne dans son scratchpad (`ll_test`) ; sur la borne,
+    `C:\Racecab\_a_supprimer-20261112\Temp\ll-test`.
+
+### Merge d'upstream 3.0.15 (demande 191)
+- `upstream/main` de `87ffd44` (3.0.14) à `96334eb` (3.0.15, 5 commits) : `mmap64` (VF5 Terminal), sémaphores pour
+  segaboot, Rambo (réticules, gris sur AMD / Intel, `glFinish` après les textures compressées sur Intel ARC), VF5
+  (stage RUINS), GSEvo (réticules), HOD4 Special (films), horloge CPU de HOD4 au-dessus de 4,29 GHz, mode Chihiro
+  d'OutRun 2, `EEPROM_PATH` enfin utilisé, `WIDTH` ou `HEIGHT` seul en `AUTO` calculé au format natif, retour aux
+  appels EXT des framebuffers quand le pilote refuse les autres (NVIDIA 341.92, 9600GT, After Burner Climax), icône de
+  la fenêtre sous Windows, `SDL_GL_SetSwapInterval(0)` avec le limiteur d'i/s, CI et scripts ; `libs/lib32ID.tar`
+  (35 Mo) ajouté.
+- Conflits, les deux côtés gardés :
+  - `CMakeLists.txt` : nos sources de la fenêtre de réglages, avec le chemin d'upstream de l'icône
+    (`src/loader/resources/icon.rc`) ; le nôtre, `src/icon.rc`, n'existait plus : nos exe n'avaient pas d'icône.
+  - `config.c` : le `AUTO` d'un seul côté d'upstream, puis notre résolution interne (`AUTO` reste 0).
+  - `configIni.c` : le nôtre (`iniOut`, `WRITE_DIR`...), avec les nouveaux commentaires d'upstream.
+  - `ipcBridge.cpp` : nos sémaphores System V, et `semtimedop` d'upstream (succès immédiat).
+  - `eeprom.c`, `baseBoard.c` : notre `writeDirFopen`, avec la vérification d'upstream ; `eepromSettings.c` :
+    celui d'upstream (le fichier ouvert par `initEeprom`, plus `eeprom.bin` rouvert).
+  - `libcBridge.cpp` (pas en conflit mais compilait mal) : le `mmap64` d'upstream (décalage 64 bits complet, même
+    place des arguments sur la pile) à la place du nôtre, qui ignorait la moitié haute.
+  - `glHooks.cpp` : notre fichier est en LF, la base et upstream en CRLF ; refusionné en LF, 5 vrais conflits : nos
+    includes plus `windows.h` ; `glBindFramebufferEXT` garde notre redirection hors écran (Chihiro compris) ;
+    `glProgramStringARB` : Initial D par ses patchs de shaders (nous), puis la copie terminée d'upstream pour Intel et
+    Rambo ; `glGetUniformLocationARB` d'upstream (-1) ; `glVertex3d`, `glIsBuffer`, `glGetBufferParameteriv`, ajoutés
+    des deux côtés, gardés une fois (les nôtres).
+  - `blitStretching.c` : le nôtre (rendu hors écran, formats, cylindre), avec le retour aux appels EXT d'upstream
+    (`fboBind`, `fboBlit`, `fboCreate` qui fait aussi notre tampon de profondeur et de stencil, `fboBindChecked`) ;
+    `blitRedirectDefaultFramebuffer` d'upstream gardé pour le shim Linux `glStackAlign.c` (sans effet sous Windows,
+    où le hors écran le fait) ; la première copie sautée aussi en mode Chihiro.
+  - `sdlCalls.c` : nos tailles de fenêtre (`blitWindowedSize`) à la place du `windowedWidth` d'upstream.
+- MinGW et MSVC compilent (icône compilée). Mode agent : Race TV (gains du FFB : couple à 50 %, 0,1647 pour 0,3293),
+  Dead Heat avec la webcam, Initial D 4 et 5 Export fenêtre affichée, images comme la -6, 60 i/s. Pas essayé : la
+  compilation Linux, OutRun 2 (Chihiro), Rambo, VF5, HOD4, After Burner Climax (pas sur ce PC), les bornes.
+
+### Release 3.0.14 -6 du 10/11 (demande 190)
+- Depuis `d49aebc` (la -5 et les gains par effet du FFB). MinGW, 54 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261110-6-njz3-win32.zip`, 18 440 316 octets, SHA-256 du zip
+  `b473baf09660e8e2fdf7d3df0136e518148a5746c82d90f72ea60913470dec9a`, de `linuxloader.exe`
+  `05991738adc730afbee40c9b6d860a4d455f4ede0a5331a2a7020dbe409e452f` ; mêmes 20 fichiers que la -5, seul
+  `linuxloader.exe` change.
+- Vérifié depuis le zip (mode agent caché) : `--version` « linuxloader-v3.0.14-ffbedition-20261110-6-njz3 » ; Race TV,
+  60 s de partie avec `FFB_CONSTANT_GAIN = 50` et `FFB_DAMPER_GAIN = 200` : couple 0,0823 pour 0,1647 demandé, damper
+  0,0926 (0,0463 à 100 %) ; Dead Heat 120 s à 60 i/s avec la webcam de ce PC, captures comme la -4 et la -5. Pas
+  essayé : le ressort et le sinus, un volant, les bornes.
+
+### Un gain par effet du FFB (demande 189)
+- `[ForceFeedback]` : `FFB_CONSTANT_GAIN`, `FFB_SPRING_GAIN`, `FFB_DAMPER_GAIN`, `FFB_SINE_GAIN`, en pourcentage, 100 par
+  défaut, 0 (ou négatif) coupe l'effet. Chacun multiplie la sortie de son effet après le gain `83`, le plafond `81` et
+  `FFB_STRENGTH` (`boardEffects`, `forceFeedback.c`) ; le couple comprend les pages jouées par `FB` (les chocs
+  d'OutRun) ; le gain du ressort multiplie sa raideur et sa saturation ; celui du damper vaut aussi pour la friction qui
+  le remplace sur un volant sans damper. Les jeux qui imitent la même carte (Dead Heat, Gaelco) passent par là aussi.
+  Au-delà de 100, chaque effet reste borné à la pleine échelle du volant. Lus au démarrage du jeu ; pas dans la fenêtre
+  F10 ; écrits dans l'ini que le loader génère.
+- Vérifié en mode agent, Race TV, une partie de 60 s : à 100 %, le pic du couple constant (0,2419) est celui des trames
+  du jeu (couple `84` de 47, gain 83, plafond 64) ; avec `FFB_CONSTANT_GAIN = 50`, 0,1955 pour un couple de 0,3911,
+  la moitié ; `FFB_DAMPER_GAIN = 200` : damper 0,0463 → 0,0926. Ni Race TV, ni Dead Heat, ni Initial D 4 Export n'ont
+  envoyé de ressort ou de sinus pendant ces parties : ces deux gains ne sont pas vus en jeu. Pas essayé sur un volant.
+
+### Release 3.0.14 -5 du 10/11 (demande 188)
+- Depuis `3b589c1` (avertissements GL répétés limités, phrase sous la zone morte de la direction, traductions). MinGW,
+  54 avertissements : `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261110-5-njz3-win32.zip`, 18 439 282 octets,
+  SHA-256 du zip `02eddb9bf86df1a654a4a6539b68ba30109d71f0f7fb898b8e2c02b86a2b6eb0`, de `linuxloader.exe`
+  `93ba6cd1206acd85a425a2d868f5bdf9d16131d6a6d1ee5461000c06e002ed95` ; mêmes 20 fichiers que la -4 (`ll-deps` identique,
+  seuls `linuxloader.exe`, `lang/fr.po` et `lang/linuxloader.pot` changent).
+- Vérifié depuis le zip (mode agent caché) : `--version` « linuxloader-v3.0.14-ffbedition-20261110-5-njz3 » ; Race TV
+  40 s et Dead Heat 120 s (webcam de ce PC) à 60 i/s. Dead Heat reste presque noir ses 60 premières secondes, de la même
+  façon avec la -4 (mêmes proportions de noir aux douze captures). Pas essayé : OutRun 2 SP SDX (pas sur ce PC), donc
+  l'effet de la limite sur le ralentissement de la GTX 1080 ; la phrase à l'écran ; les bornes.
+
+### Release 3.0.14 -4 du 10/11 (demande 185)
+- Pull de `708d0fd` (demandes 181 à 183, faites sur l'autre PC : fin du jeu et plantage dans le journal, étapes du son,
+  périphérique au-dessus de 48 kHz). Mêmes sources que la -3 de ce jour (`…-20261110-3-njz3-win32-msvc.zip`, MSVC, sur
+  `E:\Arcade\emulateurs\dev\release`) ; celle-ci en MinGW, comme les releases des bornes, 54 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261110-4-njz3-win32.zip`, 18 439 051 octets, SHA-256 du zip
+  `b7c293dde785ad3c975f68403ef72536f65f8fd726736f9bfcca2b163aa7359d`, de `linuxloader.exe`
+  `ba0f16bd7eb90b1d1e7afb9c37237f206da1d84cbc2abb8bbed2e65847bb5ba1` ; mêmes fichiers que celle du 03/11 (`ll-deps` et
+  `lang` identiques).
+- Vérifié depuis le zip (mode agent caché, 40 s) : `--version` « linuxloader-v3.0.14-ffbedition-20261110-4-njz3 » ; Race
+  TV (périphériques du son dans le journal, 48 kHz) et Dead Heat (webcam de ce PC) à 57-60 i/s, images non noires.
+  Pas essayé : le chemin des plantages, un périphérique au-dessus de 48 kHz, les bornes.
+
+### Le son au-dessus de 48 kHz (demande 183)
+- Troisième journal d'antonioeves (release -2) : périphérique par défaut Realtek en 6 canaux à 192 000 Hz, mastering voice
+  créée, puis 0xC0000005 avant la fin de `SEGAAPI_Init`. La réverbération de FAudio, sur les quatre emplacements d'effet,
+  est refusée au-dessus de 48 000 Hz (`FAUDIOFX_REVERB_MAX_FRAMERATE`). Reproduit en forçant la mastering voice : 6 canaux
+  à 96 et 192 kHz plantent, à 48 kHz le jeu démarre. Le rapport `CRASH:` ne sort pas pour ce plantage (ni chez lui, ni
+  ici), seule la ligne du superviseur ; raison non cherchée.
+- `3e7e9e4` (`libsegaapi.c`) : si le périphérique 0 dépasse 48 kHz, la mastering voice est créée à 48 kHz (une ligne le
+  dit) ; FAudio ouvre son flux SDL à cette fréquence et SDL convertit. Essayé avec la fréquence du périphérique simulée à
+  192 kHz (le jeu démarre), pas sur un vrai périphérique à 192 kHz. Contournement pour lui sans nouvelle version : format
+  par défaut 24 bits, 48 000 Hz dans les propriétés de ses haut-parleurs.
+- Release MSVC de zéro depuis `3e7e9e4` :
+  `E:\Arcade\emulateurs\dev\release\linuxloader-v3.0.14-ffbedition-20261110-3-njz3-win32-msvc.zip`, 17 342 815 octets ;
+  SHA-256 du zip `9fac455b4ecaffd16e356f1736eb6c774e8edf25453989aa4f55c8f5c4b27c2e`, de `linuxloader.exe`
+  `a9c492ab16bf9b8b442075cb5a93ac130bf8d457317806e4eff182814cb3f356`. Depuis le zip : `--version` et vrai lancement de
+  Hummer SBST jusqu'à `RESOLUTION`. Seul l'exe change par rapport à la -2.
+- Windows loader Berstett prévenue (cet utilisateur n'y démarre pas non plus les jeux) : cause, correctif et contournement ;
+  à vérifier de son côté, message remis mais lecture non confirmée.
+
+### Second journal d'antonioeves, plus de messages (demande 182)
+- Son second journal (build du 03/11, `LL_LOG=debug`, DEBUG_MSGS) : cette fois SBST, autre dossier, Fanatec détectée. Le
+  jeu s'arrête après `Transferring control to main()`, sans autre ligne ; le premier journal (MDX) s'arrêtait au même
+  stade. Sur le SBST de ce PC, mêmes symboles et bibliothèques manquants, et la ligne suivante est `[segaapi] init`.
+- Piste non confirmée : le son. Le retour de `FAudio_CreateMasteringVoice` n'est pas vérifié, la voix nulle plante à la
+  ligne suivante. Non reproduit : avec `SDL_AUDIO_DRIVER` sur un pilote inexistant, le jeu continue normalement. Autres
+  différences non testables ici : son ELF est propre, pas le nôtre ; sa build du 03/11 est en MinGW.
+- `4ccffb0` : `SEGAAPI_Init` écrit chaque étape sur stderr (FAudioCreate, périphériques audio, mastering voice) ; l'entrée
+  dans le `main()` du jeu et son retour passent en avertissements, visibles au niveau par défaut.
+- Release MSVC de zéro depuis `6c16223` plus ces deux fichiers, le contenu de ce commit :
+  `E:\Arcade\emulateurs\dev\release\linuxloader-v3.0.14-ffbedition-20261110-2-njz3-win32-msvc.zip`, 17 342 912 octets ;
+  SHA-256 du zip `2613b48c04d131c5f6d49245b772d598aad17adba9191658ac1045d80ecd5bcb`, de `linuxloader.exe`
+  `802afc20ba513d955bf54043bc9373203e3de24865812f2c0822d6d8fd8e739e`. Depuis le zip : vrai lancement de Hummer SBST (les
+  nouvelles lignes et la ligne de fin du superviseur dans `linuxloader.log`), 300 images en agent caché. Seul l'exe change
+  par rapport à la release précédente du jour. Le plantage de l'utilisateur n'est pas reproduit ici.
+
+### Hummer Extreme MDX chez un utilisateur, la fin du jeu dans le journal (demande 181)
+- Son journal (release du 03/11) : jeu reconnu (SBTL, DVP-0083, ELF sans avertissement « not Clean »), puis plus rien
+  après la bannière, avant `[segaapi] init`. D'après lui, une fenêtre qui se ferme tout de suite. La version MDX n'a
+  jamais été essayée sous Windows ici (pas de copie sur ce PC ; windowsloader n'en parle pas).
+- Écarté, sur SBST seulement : le correctif Windows `INT 80` (`bridgeGettid`), présent pour SBST et absent pour SBTL
+  (SBST sans lui fait ses 600 images en agent caché) ; aucun appareil à retour de force avec son `FFB_DEVICE` (vrai
+  lancement, mêmes lignes `FFB:` que lui, le jeu va jusqu'à `RESOLUTION` ; le mode agent caché ne passe pas par ce
+  code). Sa Fanatec n'était pas détectée pendant ce lancement.
+- `mainW.cpp` (`36fd28f`) : le superviseur écrit comment finit le programme du jeu, à tout niveau de journal (code de
+  sortie, et sa signification pour une exception ou une erreur Windows). Une exception que rien ne traite est décrite
+  avant la fin du processus (`SetUnhandledExceptionFilter`) : type, adresse lue, écrite ou exécutée, module Windows et
+  décalage (sinon le code du jeu), fil, registres, 12 adresses de code sur la pile ; écrit directement sur le handle
+  d'erreur, le fil fautif pouvant détenir les verrous du runtime C.
+- Essais par le superviseur, arrêtés juste avant le jeu (code de test retiré ensuite) : écriture invalide, exécution à
+  une adresse nulle, division par zéro, sorties 3 et 0. Un vrai débordement de pile ne laisse plus de pile pour le
+  rapport : seule la ligne du superviseur reste, en « access violation ».
+- Release MSVC de zéro depuis `36fd28f`, la première de linuxloader du 10/11 :
+  `E:\Arcade\emulateurs\dev\release\linuxloader-v3.0.14-ffbedition-20261110-njz3-win32-msvc.zip`, 17 342 460 octets ;
+  SHA-256 du zip `ad4256241dc1c60c3de9694bfe8bda9b6d07bcbaf9a3059c076f159fd5f9a34b`, de `linuxloader.exe`
+  `79f4f3213a0803b863ba36ae9bd951f03d07b7f037278e7bf3212e6e8aad85ed`. Depuis le zip extrait : `--version` → « Build:
+  linuxloader-v3.0.14-ffbedition-20261110-njz3 FFB Edition » ; Hummer SBST en agent caché : 600 images, pièce → 1 crédit,
+  33,2 ms par image. Image borne non prévenue (release pour cet utilisateur).
+
+### Release 3.0.14 du 03/11 (demande 180)
+- `3ee5c83` poussé (demandes 178 et 179). Release MinGW, première du jour donc sans suffixe, 54 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261103-njz3-win32.zip`, 18 436 895 octets, SHA-256 du zip
+  `708011000ab61799d27c54b7b0a950a6bc2eda0be7b5bb2ae4d6a65554f69c39`, de `linuxloader.exe`
+  `1a4ef5f4109042e11545103074115977ef710bb2dd368b942b53d38bbef199a1` ; mêmes fichiers que la -4 (`ll-deps` et `lang`
+  identiques). Par rapport à elle : la caméra muette 3 s revient à sa prochaine image.
+- Vérifié depuis le zip : `--version` « linuxloader-v3.0.14-ffbedition-20261103-njz3 » ; Maximum Heat 3D joué jusqu'à
+  la course et Dead Heat 100 s d'attract avec la webcam de ce PC, ses images tout du long (2 491 à 150 s), en 2D. Le
+  silence de la borne n'a pas pu être provoqué ici.
+- Avant (Image borne, -4 sur racecab1 seule, accord du propriétaire, -3 gardée) : Dead Heat et Maximum Heat 3D montrent
+  l'image de la DV20 (NV12 640x480 30 i/s, luminosité 133 / 255), l'écran de prise de vue de Maximum Heat 3D avec le
+  plafond ; le silence de 103 s ne s'est pas reproduit. Les deux webcams seules, sans jeu (MediaCapture, une photo
+  1280x720 toutes les 30 s pendant 2,5 min) : vivantes tout du long ; quelques photos aux couleurs cassées (chroma
+  décalée, une sur racecab1, deux sur racecab2), de la caméra ou de son pilote (`linktest-logs\camera-light`).
+- Crédits effacés par Image borne avec `lindbergh_credits.py --set 0` (accord du propriétaire, anciens fichiers dans
+  `C:\Racecab\_sauvegardes\linuxloader-credits-avant-20261103`) : dossiers link et solo, modèles de l'image, sur les
+  deux bornes et dans le dépôt de l'image. Initial D 4 Export et 5 Export en link sur les deux bornes : attract 95 s,
+  « CREDIT(S) 0 », aucune partie commencée seule (`linktest-logs\credits-vides`).
+- Déployée par Image borne sur les deux bornes (accord du propriétaire ; -4 et -3 gardées dans `C:\Racecab\_sauvegardes`).
+  Caméra, salle éclairée, solo, `LL_LOG=info` : Dead Heat et Maximum Heat 3D montrent l'image de la DV20 sur les deux
+  bornes (luminosité 141 sur racecab1, 114 à 116 sur racecab2 ; « CAMERA LIVE » de Dead Heat, écran de prise de vue de
+  Maximum Heat 3D tout son compte à rebours). Aucun silence de 3 s en quatre parties : celui de la -3 (109,9 s) ne
+  s'est pas reproduit (`linktest-logs\camera-light`, `*-camdh5-*`, `*-cammh5-*`).
+
+### Les crédits d'Initial D 4 / 5 Export, et la caméra de Maximum Heat 3D (demandes 178 et 179)
+- **Crédits** : dans le `sram.bin` d'`id4-exp-rev-d` et `id5-exp-20`, un enregistrement de 0x60 octets en `0x4000` :
+  octet `0x0C` les crédits, `0x20` le compteur des pièces ; CRC32 sans XOR final de `0x4004..0x405F` en `0x4000`
+  (petit-boutiste) ; quatre copies identiques (`0x4000`, `0x4080`, `0x3FF00`, `0x3FF60`). L'enregistrement « Credit »
+  d'`eeprom.bin` n'est que le réglage des pièces, le même partout. À partir de 2 crédits ces jeux ouvrent seuls la
+  question de la licence : d'où les parties commencées seules (modèle de cab1 d'Initial D 5 : 5 crédits). La licence
+  « AAAAAA » est la carte émulée (`InidCrd000.crd`), lue quand le jeu la demande. Outil
+  `linktest-logs\tools\lindbergh_credits.py` : lecture, ou `--set N` (les quatre copies et leur CRC, relu ensuite ;
+  rien d'écrit si un CRC est faux, si les copies diffèrent ou si le fichier n'est pas de ces jeux). Essayé sur une copie
+  du modèle de cab1 : 20 octets changés, Initial D 5 démarre sur son attract, « CREDIT(S) 0 ». Image borne les efface sur
+  les bornes (dossiers link, modèles, solo), accord du propriétaire.
+- **Caméra, la lumière allumée** (Image borne, racecab1 seule, release -3) : Dead Heat montre à « CAMERA LIVE »
+  l'image de la DV20 (l'intérieur de la borne) : le noir du 01/11 était la salle éteinte. Maximum Heat 3D : la caméra
+  donne ses images dès 6,4 s, puis à 109,9 s « gives no more pictures, the emulated one from now on », à peu près à
+  l'arrivée de l'écran de prise de vue : cadre noir (`linktest-logs\camera-light`). Le loader passait à l'image fixe
+  pour le reste de la partie dès 3 s sans image. Maintenant (`cameraSource.cpp`) : 3 s sans image, l'image fixe le temps
+  du silence (« gives no picture for 3 s, the emulated one until it gives them again »), la caméra dès sa prochaine
+  image (« gives its pictures again, after N ms without ») ; seules l'absence d'image dans les 10 s du départ ou la fin
+  de la lecture laissent l'image fixe pour de bon. Ici, Maximum Heat 3D joué jusqu'à la course avec la webcam du PC :
+  pas de silence, pas de changement ; la cause du silence sur la borne n'est pas connue (la durée dira s'il revient).
+  MinGW et MSVC compilent.
+
+### Les séquences VS de Race TV, Initial D 4 Export et Initial D 5 Export (demande 176)
+- Image borne (demande 175) : sur les bornes, aucun des trois n'a atteint de course commune depuis le 31/10, les menus
+  à minuterie allant plus vite que les commandes à distance ; il demandait la séquence exacte de chaque VS pour l'envoyer
+  d'un bloc par vjoyd.
+- Ici, deux copies reliées (`LOCAL_LINK_ADDRESS` 127.0.0.2 / .3), release 20261101-4, réglages link des bornes
+  (`scratchpad\link\cab1`, `cab2`), pilotées ensemble image par image : `duo.py` (serveur TCP 47100, les deux copies
+  avancent ensemble pour que le link ne gèle pas, captures côte à côte) et `duoc.py` (scratchpad). Captures et
+  journaux de commandes dans `linktest-logs\vs-sequences`.
+- **Race TV** : cab1 Start → SELECT MODE (10 s) ; volant à gauche (MULTI-PLAYER), accélérateur → « WAITING FOR
+  CHALLENGERS… » sur les deux, 10 s pour entrer, « JOIN NOW! » chez cab2 ; cab2 Start → « ENTRIES 2/2 », « 2PLAYERS
+  GAME! » ; voiture, pilote et vote de la course se valident seuls à la fin de leur minuterie ; course à deux, 1P et 2P.
+- **Initial D 4 Export** : ses menus ne suivent pas le volant (il arrive au jeu, 0 à 1023, le retour de force répond)
+  mais les entrées Up / Down du loader ; Start = OK. Deux crédits ouvrent seuls la question de la licence ; puis Start
+  ×7 (sans licence, infos, « Do not Issue », marque, modèle, couleur, boîte AT) jusqu'à MODE DE JEU, Down ×2
+  (In-store Battle), Start : « Found a opponent. » sur les deux, cab2 choisit la course, bataille PLAYER1 / PLAYER2
+  (écart −15 m / +15 m). Un Start de trop au menu du mode choisit Legend of the Streets.
+- **Initial D 5 Export** (écrans japonais) : mêmes commandes ; deux crédits, Start (持っていない), la licence émulée
+  « AAAAAA » est lue quand même (« アクセス中 », « オフラインプレイ »), Start ×4 (marque, modèle, couleur, boîte),
+  ゲームモード, Down ×2 (店内対戦), Start : « 挑戦者現る! », AAAAAA VS AAAAAA, cab1 choisit la course, course
+  (ADVANTAGE −9,0 m / +8,9 m). Avec le modèle de cab1, la copie 1 commence une partie seule dès le démarrage (licence
+  lue, au choix de la marque 30 s après) : cause pas cherchée.
+- **Sur les bornes** (Image borne, 03/11 de 11:15 à 11:48, release 20261101-3 de l'image, lanceur
+  `RunLinuxLoaderLinkGame.cmd`, BFF arrêté, à distance) : les trois en course commune avec ces séquences.
+  - Race TV : comme décrit, crédits déjà là (7 et 4) ; sans le volant à gauche, chaque borne court seule (Championship).
+  - Initial D 4 Export : les deux bornes commencent seules (crédits des modèles) et suivent leurs menus aux minuteries ;
+    Down, Down, Start envoyés dès MODE DE JEU (vjoyd n'avait pas Haut / Bas, ajoutés par Image borne). Bornes à 7 s
+    d'écart au menu du VS, appariées quand même ; ici cab1 choisit la course. Course côte à côte, ADVANTAGE +0,0 m.
+  - Initial D 5 Export : cab1 commence encore seule (licence AAAAAA) ; cab2 deux pièces et Start ; sur chacune, dès la
+    liste des marques, Start ×4, Down, Down, Start ; « 対戦相手を検索中 » puis « 挑戦者現る! », cab2 choisit la course,
+    départ des deux.
+  - Journaux et photos : `linktest-logs\sega-racetv-vs`, `id4exp-vs`, `id5exp-vs`.
+- Pas mesuré : combien de temps une borne attend l'autre au menu du VS d'Initial D (ici choisi dans la même seconde).
+- En mode agent caché (`--agent`), les captures d'Initial D 4 et 5 sont noires, même d'une copie seule ; avec
+  `--agent-show` elles sont justes (`DUO_SHOW=1` pour `duo.py`). Les « captures noires » d'Initial D 5 et 4 japonais
+  des essais précédents viennent sans doute de là.
+
+### La caméra noire sur les bornes, et la release 3.0.14 -4 du 01/11 (demande 171)
+- Image borne (release -3 déployée sur les deux bornes avec l'accord du propriétaire, -2 gardée dans
+  `C:\Racecab\_sauvegardes\linuxloader-20261101-2-avant-20261101-3`) : Maximum Heat 3D net en 2D partout et toujours
+  relié (marqueurs P1 / P2) ; la caméra « DV20 USB CAMERA » s'ouvre (« 640x480 for the game's 640x480 », « gives its
+  pictures », plus rien ensuite) mais l'écran de prise de vue de Maximum Heat 3D, ses portraits et le « CAMERA LIVE »
+  de Dead Heat sont noirs, sur les deux bornes (`linktest-logs\maxheat3d-link-3`, `deadheat-camera`). Essai à 20:25,
+  salle probablement sombre ; la même webcam donnait une image à Daytona 3 sous windowsloader le 31/10.
+- Pas de quoi trancher depuis ces logs : `cameraSource.cpp` dit maintenant (`689b8a1`) :
+  - les types d'image de la caméra (`LL_LOG=info`), et en avertissement celui lu (« read as MJPG 640x480 30.0 fps ») ;
+  - la luminosité de ses images telles qu'elles arrivent, avant le YUYV du jeu (moyenne et maximum de R, G, B), en
+    avertissement à la première image, 5 s après, puis chaque minute : un maximum à 0 dit des images noires, une
+    moyenne basse avec un maximum plus haut une salle sombre ;
+  - `LL_CAMERA_BMP=<fichier>` : une de ses images enregistrée là, 5 s après la première (BMP 32 bits).
+- Release MinGW, 54 avertissements : `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261101-4-njz3-win32.zip`,
+  18 437 135 octets, SHA-256 du zip `6029b2657cbcbaa909ece7ab64e68f437e0ca488302509eeace7f0f5dd52c1bd`, de
+  `linuxloader.exe` `7e16db17f99f024dd4a4ecd79c0ad3c30fd3a16b20e81a4923bfce114c89e913` ; mêmes fichiers que la -3
+  (`ll-deps` et `lang` identiques). Vérifié depuis le zip : `--version` « …-20261101-4-njz3 » ; Maximum Heat 3D,
+  `CAMERA = AUTO` : la webcam de ce PC « read as NV12 640x480 30.0 fps », luminosité 109 / 255, BMP juste.
+
+### Release 3.0.14 -3 du 01/11 (demande 170)
+- `2714677` poussé (demande 169 : Maximum Heat 3D en 2D, caméra de Dead Heat et Maximum Heat 3D). Release MinGW, 54
+  avertissements : `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261101-3-njz3-win32.zip`, 18 430 410 octets,
+  SHA-256 du zip `69eab41f8ad89071fc3e4bf7639d8dc17b4cc31dbccd3879cfb7b9b4d1236e43`, de `linuxloader.exe`
+  `f6ca59d5f09a6b19f6730a83472b6b9157991b0c8b7f0c1c6ae6f7772f51320e` ; mêmes fichiers que la -2 (`ll-deps`
+  identiques, mieux compressés). Par rapport à elle : le 2D de Maximum Heat 3D et la caméra.
+- Vérifié depuis le zip : `--version` « linuxloader-v3.0.14-ffbedition-20261101-3-njz3 » ; Maximum Heat 3D,
+  `CAMERA = PICTURE` et l'image de test : « drawn in 2D », image nette, l'image de test à l'écran de prise de vue
+  (156 images données) et en portrait P1 en course ; Dead Heat, `CAMERA = AUTO` : la webcam de ce PC à « CAMERA
+  LIVE », trois fois en 200 s d'attract.
+- **R-Tuned relié sur les bornes** (Image borne, release -2) : au premier essai chaque borne courait seule. Les
+  `sram.bin` lus, ceux des dossiers d'écriture `Saves\linuxloader_link_cabN\r-tuned`, disaient LINK ID 1 et 1 borne
+  sur les deux (`0xc011` / `0xc019`) ; les modèles de `saves\r-tuned` étaient justes (1 / 2 et 2 / 2, CRC valides).
+  Les fichiers lus dataient d'une partie du 31/10 à 22:02 : `--seed-dir` ne remplace jamais un fichier déjà là.
+  Avec l'accord du propriétaire, anciens fichiers gardés (`C:\Racecab\_sauvegardes\rtuned-sram-avant-20261101`),
+  modèles recopiés par-dessus : une course commune à Hong Kong, P1 et P2 au classement sur les deux écrans, l'une dans
+  l'aspiration de l'autre (`linktest-logs\rtuned-link2`). Les sept jeux essayés en link par Image borne courent
+  ensemble.
+
+### Maximum Heat 3D en 2D, et la caméra de Dead Heat et Maximum Heat 3D (demande 169)
+- Demandes du propriétaire (Image borne) : l'image de Maximum Heat 3D est illisible sur les bornes (rayée, doublée),
+  et les portraits des joueurs de Dead Heat et Maximum Heat 3D sont noirs. Les deux jeux recopiés du partage de
+  racecab1 (`games\deadheat` 2,5 Go, `games\maxheat3d` 3 Go). Image borne : Maximum Heat 3D relié sur les bornes
+  (« P2 » / « P1 » vus en course), son menu de test n'a aucun réglage 3D/2D.
+- **Maximum Heat 3D en 2D** : `data/csv/monitor_3d.csv` (`USE_3D TRUE`, `TYPE LINE_BY_LINE`) le dessine pour l'écran
+  3D de sa borne, chaque œil une ligne sur deux. `[Game.maxheat3d] STEREO_3D` (case « Stereoscopic 3D » de la page
+  du jeu, décochée par défaut) : sans elle, `clMonitor3D::Use3D` répond non (`maximumHeat3dFlat`, `patch.c`) et le
+  jeu dessine en 2D. Vérifié : attract net sans elle, rayé et doublé avec.
+- **La caméra** : les deux jeux lisent une webcam UVC par V4L2 avec le code `nmUVCCamera` de Namco (`/dev/video0`
+  O_RDWR | O_NONBLOCK ; QUERYCAP, CROPCAP, S_CROP, S_FMT 640x480 YUYV, REQBUFS d'au moins 2, QUERYBUF + mmap, QBUF,
+  STREAMON, puis DQBUF / QBUF à chaque image, EAGAIN sans image). Le loader coupait `USE_CAMERA_DEVICE`
+  (`deadHeatIo.c`). Fait, Windows seulement :
+  - `v4l2Camera.c` : le périphérique (descripteur `0x7D000000`), branché dans `sharedOpen`, `sharedIoctl`,
+    `sharedClose`, `bridgeMmap` / `bridgeMunmap`. Les tampons font une page de plus qu'une image : `nmUVCCamera`
+    refuse un tampon de 0x96000 octets ou moins (ce que `DH_CAMERAFIX` de dh_emu contournait).
+  - `cameraSource.cpp` : les images, comme la caméra de Daytona 3 de windowsloader (sa description, pas son code) :
+    `[Game.<nom>] CAMERA` = AUTO (défaut, la première caméra du PC), PICTURE (toujours l'image fixe), OFF (pas de
+    caméra, comme avant) ou le nom exact d'une caméra ; `CAMERA_PICTURE` = un JPG ou PNG (WIC, mis à 640x480, Fant ;
+    sans lui, du noir). La webcam par Media Foundation (chargé à la demande), son format natif 640x480 s'il existe,
+    en RGB32 converti en YUYV. Une caméra absente, qui ne s'ouvre pas, ne donne rien en 10 s au départ ou plus rien
+    pendant 3 s : l'image fixe, pour la suite. Messages « camera: … » en avertissements (le lanceur des bornes les
+    garde).
+  - `USE_CAMERA_DEVICE` mis à 1 pour ces deux jeux, sauf `CAMERA = OFF`. Les clés `CAMERA` / `CAMERA_PICTURE` sont des
+    textes : dans le fichier de réglages seulement, pas sur la page du jeu.
+- Vérifié ici (build MinGW, mode agent) :
+  - Maximum Heat 3D, `CAMERA = PICTURE` et une image de test : l'écran de prise de vue la montre (155 images
+    données), puis elle sert de portrait P1 en course.
+  - Dead Heat, `CAMERA = AUTO` : la webcam de ce PC (« Integrated Webcam », 640x480 natif), « CAMERA LIVE » de
+    l'attract avec son image, couleurs et sens justes.
+  - Pas essayé : les webcams des bornes, le link avec la caméra, une caméra débranchée en cours de partie. MSVC
+    compile ; Linux inchangé (caméra coupée comme avant).
+
+### Release 3.0.14 -2 du 01/11 (demande 168)
+- `1e97a9f` poussé (3DX+ : deux clés HASP sur le bus USB, traces des clés en avertissements ; voir la demande 167
+  pour la cause). Release MinGW, 53 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261101-2-njz3-win32.zip`, 19 055 036 octets, SHA-256 du zip
+  `f7f2950f4bfa4f485adf9d4e4ec067c5a26461dadeb412ea5b104910194a5594`, de `linuxloader.exe`
+  `626d857d71e6acbf43cb117635b746d1445d9fed89e37a5b98766a0d483ac06c` ; mêmes fichiers que celle du matin
+  (`ll-deps` identiques). Par rapport à elle : le correctif des clés de 3DX+.
+- Vérifié depuis le zip : `--version` « linuxloader-v3.0.14-ffbedition-20261101-2-njz3 » ; 3DX+ à deux copies
+  reliées, 150 s d'attract, `clHasp2 status 0` et « HASP error sent to the link: no » sur les deux ; Nirin à deux
+  copies, bataille engagée (`member 1100`). `games\mt3dx` recopié du partage de racecab1 (5,7 Go) pour ces essais.
+- Déployée par Image borne sur les deux bornes (accord du propriétaire, celle du matin sauvegardée). 3DX+ relié par
+  le lanceur de l'image, 3 min 30 d'attract : **plus de cadre « USB DONGLE ERROR »** (contrôlé à 60, 120, 180 et 190 s sur racecab2, 60 et 120 s sur racecab1),
+  « 2 Cars in linked play » sur les deux, logs « clHasp2 status 0 » et « HASP error sent to the link: no » sur les
+  deux, sans autre ligne de clé ; `%TEMP%\linuxloader-usb-devices.txt` à 301 octets (`linktest-logs\mt3dx-image3`).
+
+### Release 3.0.14 du 01/11 (demande 167)
+- `0ffc628` poussé (Nirin : `-netuse`, traces de la bataille). Release MinGW, première du jour donc sans suffixe,
+  53 avertissements : `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261101-njz3-win32.zip`, 19 053 721 octets,
+  SHA-256 du zip `920357ae2e87afa4d1465bad3fceb8c16d8af4a938f28bfc706b33ca2bd619e0`, de `linuxloader.exe`
+  `126be5c98cc1a1e03112f5b622a4ef623edeefd756a09c3cc9b7bdaf1aee534f` ; mêmes fichiers que la -6 (`ll-deps`
+  identiques). Par rapport à la -6 : le link de Nirin et ses traces.
+- Vérifié depuis le zip : `--version` « linuxloader-v3.0.14-ffbedition-20261101-njz3 » ; Nirin à deux copies, challenger
+  en pleine course : « New Challenger! », sélection de course commune, course à 4 (3/4 avec « 1P » chez le challenger).
+  Les autres jeux de la -6 (Maximum Tune, OutRun 2…) ne sont plus sur ce disque (demande 166) : pas refaits, le
+  reste du code est celui de la -6.
+- Installée par Image borne sur les deux bornes (accord du propriétaire, -5 sauvegardée), 3DX+ ajouté à son link
+  (`RunLinuxLoaderLinkGame.cmd`, graines `tmp\data\etc\testmode.lua`). Essai de l'image (`linktest-logs\mt3dx-image`) :
+  adresses et « 2 Cars in linked play » sur les deux, S/N sur les deux, mais le cadre « USB DONGLE ERROR » sur racecab2
+  seul. Fichier `%TEMP%\linuxloader-usb-devices.txt` complet sur les deux (vérifié par Image borne) ; relancé, le cadre
+  passe sur racecab1 : il vient et va, sur l'une ou l'autre (`linktest-logs\mt3dx-image2`).
+- Cause, reproduite ici (3DX+ recopié du partage de racecab1, deux copies reliées, build MinGW) : vers 60 s d'écran
+  titre, `clHasp2` passe à `status -100 handle -1`, la copie envoie « erreur de clé » au link
+  (`clNet::setHaspError`), l'autre l'affiche aussi (`clCoinDispThread`, bit 4). `clSeqTitleThread::run`, en link
+  (`clWorkSpace::getEvPlay`), recompte toutes les 32 images les clés de `/proc/bus/usb/devices`
+  (`clHasp::getCount`, ses lignes « Product=HASP ») et ferme `clHasp2` s'il y en a moins de deux : la borne en a deux
+  (`clHasp`, `clHasp2`), le fichier n'en listait qu'une.
+- Correctif (pas commité) : `filesystemShared.c` liste deux clés ; le fichier est réécrit une fois par exécution, avant
+  sa première lecture, par un fichier du processus renommé dessus (`MoveFileExA`), lu tel quel si une autre copie
+  empêche le renommage. `patch.c` : `mt3HaspTraceInstall`, l'état des clés (`clHasp2::operator bool`) et l'erreur
+  envoyée au link, en avertissements à chaque changement (le lanceur de l'image ne garde que ceux-là). Vérifié : deux
+  copies reliées 150 s, `clHasp2 status 0` de bout en bout, « HASP error sent to the link: no », pas de cadre.
+- Le build MSVC Debug plante, lui, au démarrage du link de 3DX+ (deux copies, après `doStartUdp`), avec ces
+  changements (pas essayé sans) ; les releases sont MinGW, pas étudié.
+
+### Nirin en link (demande 165)
+- Le réseau de Nirin ne démarrait jamais : `main` ne met `0x89256c8` à 1 que si un argument contient « netuse »
+  (options `-full`, `-window`, `netuse`, `-nolog`, `-nodongle`, `-testdrive`) ; sans lui, pas de `clNetwork`
+  (`0x892571c`), pas de `clBattle::create` (`clSeqControl`), et `clSeqMainThread::initSeq` n'appelle
+  `clNetwork::reset(PCB_ID - 1, …, IS_BATTLE)` que pour ceux-là. La borne lance `exec ./a.elf -netuse` (`exec/init`),
+  le loader `exec/a.elf` sans argument. `mainW.cpp` : Nirin lancé sans argument reçoit `-netuse`.
+- Ici à deux copies (`LOCAL_LINK_ADDRESS`, `IP_CAB1` à 4 = 127.0.0.2 à .5, `save0/testmode/testmode_game.lua` PCB_ID
+  1 / 2, IS_BATTLE) : « Network Checking » « PCB ID 1 : 127.0.0.2 : MINE », « PCB ID 2 : 127.0.0.3 : LINK » ; paquets
+  de 480 et 8 octets vers le port UDP 10001 de chaque adresse, reçus des deux copies ; attract normal.
+- Premier essai, rien d'engagé : une copie reste sur « Accept challengers? », l'autre affiche « Rival Entering! » puis
+  chacune court seule. `./build/log.txt` (option `-nolog`) n'est écrit que par les builds debug et release du jeu, pas
+  par celui des bornes (« master ») : le loader trace la bataille lui-même. `nirinBattleUpdate` (`patch.c`, après
+  `clBattle::update` à `0x080DD510`) écrit à chaque changement le mot d'état de chaque borne (`+0x2C` pour soi, `+0x56C +
+  0x10 * n` pour les autres : n° de borne bits 0-1, entrée 2-4, challenger 5, scène 6-10, maître 12, accepte 13), la
+  course de chacune (`+0x550`), les membres de la bataille, la connexion de chaque emplacement de `clNetwork` et les
+  drapeaux d'incursion de `clWorkSpace`. Le challenger compte 2 s les bornes qui acceptent
+  (`clSeqIncursionSelectThread::waitBattle`) avant d'abandonner.
+- Les traces : **les deux copies étaient la borne 0** (`me 0`), chacune écrasait l'état de l'autre. Les fichiers de
+  `save0/testmode` portent une somme de contrôle binaire, 2 octets en tête et en fin (`GenerateCheckSum` : somme 16 bits
+  des octets signés entre les deux, petit-boutiste), en plus de `CHECK_SUM` (somme des valeurs). Ma graine `PCB_ID = 2`
+  gardait celle de `PCB_ID = 1` (`11 1c` au lieu de `13 1c`) : `clTestModeManager::dataLoad` la refusait et réécrivait
+  les valeurs d'usine. Rien à corriger dans le loader : sur les bornes, PCB_ID se règle au menu de test, qui écrit la
+  bonne somme. Un réglage à la main doit recalculer ces 2 octets.
+- Graine corrigée, copie 2 mettant ses pièces 3 200 images après la copie 1 (en pleine course) : **bataille engagée**.
+  Copie 2 « Challenge rivals? Versus play available », YES, « Player 1 / You, Please wait » ; copie 1 « New
+  Challenger! » ; sélection de course commune (You / 2P, 2nd Metropolitan Belt Line), course à 4 (les deux joueurs et
+  deux COM, 1/4 avec « 1P » chez la copie 2, « 2P » chez la copie 1). Traces : `member 1100`, maître la borne 1
+  (`1208`), même course (`course 2 2`), scènes qui avancent ensemble. Script `try_nrnbattle.py` (scratchpad).
+- Pour les bornes : `-netuse` (ce correctif), `PCB_ID` 1 et 2 et `IS_BATTLE` au menu de test, `[Network]`
+  `IP_CAB1` / `IP_CAB2` (les adresses que `nirinGetIPString` rend au jeu).
+- **Relié sur les bornes** (Image borne, release 20261101-2, dossiers d'écriture `linuxloader_link_cab1/2`,
+  `LL_LOG=info`) : menu de test PCB ID 1 / 2, OPERATION TYPE MULTI ; racecab1 court (« Challenger wanted! »),
+  racecab2 « Challenge rivals? » YES, sélection de course commune (You / 2P, 1P / You), même course à 4 (2 joueurs, 2
+  COM), le marqueur 1P sur la moto de racecab1 chez racecab2. Traces `me 0` / `me 1`, `member 1100`
+  (`linktest-logs\nir2`). Rien d'anormal ; avec `LL_LOG=info` les logs font 33 à 41 Mo (traces de `sendto` /
+  `recvfrom` à chaque paquet) : à ne pas garder en service. Image borne l'ajoute au lanceur de link de l'image.
+
+### Release 3.0.14 -6 du 31/10 (demande 163)
+- `adbf179` poussé (demande 162 : la clé HASP de 3DX+ par `/proc/bus/usb/devices`, les traces des Maximum Tune et de
+  leurs pédales de menu). Release MinGW, `RELEASE_SUFFIX` « -6 », 53 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261031-6-njz3-win32.zip`, 19 053 317 octets, SHA-256 du zip
+  `8be3cd09ad72e322d3997b11baa3ddd7ed53fe90358b92433a94e7017a7b9cc0`, de `linuxloader.exe`
+  `833015150f8cc5702dc75637ff724a7c51b3f55dd61bef6631f64dfb8eaef35f` ; mêmes fichiers que la -5 (`ll-deps` identiques).
+  Même code que le build de test linktest7. Par rapport à la -5 : la clé HASP de 3DX+ (plus de « USB DONGLE ERROR »,
+  S/N sur le titre), les traces du jeu et des pédales de menu dans le log (Maximum Tune 3 et 3DX+).
+- Vérifié depuis le zip : `--version` « …-20261031-6-njz3 » ; Maximum Tune 3 à deux copies (« LINK COUNT 2 », HASP) ;
+  3DX+ à deux copies, duel jusqu'à la rampe de départ ; OutRun 2 en mode agent avec un dossier d'écriture : 60 FPS.
+  Image borne prévenue.
+- Essai d'Image borne avec linktest7 (même code que la -6, `linktest-logs\mt3dx7`) : **3DX+ relié en duel sur les
+  bornes.** cab1 « Accepting VS », cab2 « Buy in race and challenge » YES, « Select a course » 1P / 2P, Nagoya Speed
+  Ring, départ et course ensemble (1/2 et 2/2, chacun voit la GT-R de l'autre). Plus de cadre « USB DONGLE ERROR ».
+  L'écran du duel qui « se fermait seul » venait de ses appuis : les traces des pédales ont montré l'écran de
+  transmission validé par son compte à rebours, puis l'appui suivant tombé sur l'écran du duel (« Refusing ») ; sa
+  direction à distance arrivait aussi après les 10 s. Fait en une seule commande vJoy, le duel passe. Le Start de
+  Maximum Tune 3 : même chose (Start lance la partie, l'accélérateur valide les menus).
+
+### Maximum Tune 3DX+ en link, et la release 3.0.14 -5 (demande 161)
+- Essais d'Image borne (journal de la demande 157) : 3DX+ prend bien l'adresse de chaque PC, mais les deux bornes se
+  disent ID:1. Son exécutable (copie de racecab1 dans `games\mt3dx`, sans `_teknoparrot_off`) lit
+  `/tmp/data/etc/testmode.lua`, `bookkeeping.lua` et `cardbackup.lua` (Maximum Tune 3 : `/tmp/data/…`) : le
+  `testmode.lua` posé dans `tmp\data` n'était lu que par le loader, le jeu gardait ses valeurs par défaut.
+  `maximumTuneLinked` lit `tmp\data\etc\testmode.lua` pour 3DX+. Ses clés diffèrent un peu de celles de Maximum
+  Tune 3 (`NormalWinsAndRemains`, `CoinChute`, `NormalFreePlay`, `ScreenColorLevel`) : ses réglages pour les bornes sont à
+  refaire à partir du fichier qu'il écrit lui-même.
+- Pull de `dev/ffbedition` (demandes 159 et 160 d'une autre session, en avance rapide) ; `build-msvc` à reconfigurer
+  (nouveau `src/loader/log/logFile.c`).
+- `2d7b304` poussé. Release MinGW, `RELEASE_SUFFIX` « -5 », 53 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261031-5-njz3-win32.zip`, 19 052 524 octets, SHA-256 du zip
+  `5ad9268d2de331a832509a3a70b1f3c3aedad3c16a0df16b0f8f5b90c540f972`, de `linuxloader.exe`
+  `b51a8fd9b4e1420e6b79c346d424d1acabdd66062b3fd4df0cbd9cf6d9acb8c8` ; mêmes fichiers que la -4. Par rapport à la -4 :
+  le link de Dead Heat Riders et de Maximum Tune 3 (157, relié sur les bornes), les voyants d'OutRun 2 et le fichier
+  journal (159, 160), le correctif 3DX+.
+- Vérifié depuis le zip : `--version` « …-20261031-5-njz3 », Maximum Tune 3 à deux copies : « 2 Cars in linked play »
+  sur les deux (50 FPS à deux). 3DX+ pas encore essayé (copie en cours).
+- 3DX+ à deux copies ici (build `build-msvc`, `tmp/data/etc/testmode.lua` écrit avec ses clés : PcbId 0 / 1,
+  TotalMachine 1) : la seconde copie se dit d'abord maître (« マスター 4 -> 1 », son PCB ID lu) puis prend la première
+  (« マスター 1 -> 0 ») ; sessions TCP établies dans les deux sens, pas d'écran « Could not read Ghost Battle data »,
+  attract « 1P 2P available » sur les deux ; 2 pièces et Start : « Select brand » sur les deux. Les coupures « receive
+  error 104 » viennent de la fin de l'essai (la première copie quitte). 3DX+ n'écrit `testmode.lua` qu'en sortant du
+  menu de test (au premier lancement : `bookkeeping.lua` et `cardbackup.lua` seulement). Ses traces « [net] LINK
+  COUNT » ne passent pas par syslog (rien dans les logs). Réglages des bornes refaits dans
+  `linktest-logs\seeds-namco\cabN\mt3dx\tmp\data\etc\testmode.lua` ; course reliée pas essayée (menus à parcourir).
+- Essais d'Image borne avec la -5 installée (`linktest-logs\mt3dx2`) : -5 déployée sur les deux bornes
+  (`C:\Racecab\Emulators\linuxloader`, la -4 sauvegardée) ; 3DX+ relié au démarrage (« マスター 4 -> 0 » / « 4 -> 1 »
+  puis « 1 -> 0 », sessions TCP vers 192.168.1.4 et .5, attract « 1P/2P play available », pas de « Ghost Battle »), le
+  lien tenu tout l'essai (seule coupure à 285 s, quand cab1 quitte). Chaque borne a joué son histoire seule : dans 3DX+
+  le volant choisit, l'accélérateur valide (Start ne fait que lancer la partie), et l'écran « Please select challenge
+  mode » (après la transmission) reste par défaut sur « Refusing VS ». Il n'y a pas de duel dans le menu des modes : une
+  borne choisit « Accepting VS », l'autre, pendant sa course, reçoit « Buy in race and challenge » (adversaire « GUEST
+  GT-R ») et choisit YES. Vérifié ici à deux copies : « A new challenger! » puis « Select a course » 2P sur la première,
+  « Please wait! Waiting on other player(s) » sur la seconde ; la course à deux pas vue (essai arrêté au choix du
+  circuit). Procédure envoyée à Image borne (`linktest-logs\mt3dx3`).
+- Essai d'Image borne (`linktest-logs\mt3dx3`) : sur cab1, pas d'écran « challenge mode », directement « Select game
+  mode ». Dans `mseqPlay`, le bloc du duel (`seqJoinModeSelectWait`, puis `seqJoinSelect` si une autre borne accepte,
+  sinon `seqJoinModeSelect`) ne passe que si `clNet::getConnectCount()` ≥ 2 (la borne elle-même et l'autre, compté par
+  `clNet::updateClient`). Sur les bornes, dans les deux essais, la première connexion de cab1 vers cab2 est refermée
+  aussitôt par cab2 pas encore prêt (« End of file » chez cab1, « disconnecting / error 125 » chez cab2), puis rétablie :
+  cette session ne semble pas comptée. Ici, la copie qui accepte s'était connectée une fois l'autre prête. Essai demandé à
+  Image borne en démarrant cab2 d'abord (`linktest-logs\mt3dx4`) ; reproduction ici remise (carte graphique prise par
+  la session Hikaruloader).
+- `mt3dx4` (cab2 démarrée 80 s avant cab1) : toujours pas d'écran du duel, et plus d'« End of file » : l'hypothèse de
+  l'ordre de démarrage tombe. Ici, la seconde copie lancée 4 s après la première : écran du duel présent. Ce que le code
+  montre : `clNet::connect` (serveur) cherche l'adresse distante dans la table des bornes (`+0x1480 + 8·i`, la sienne
+  en `+0x4`) et marque la borne connectée (`+0x1484 + 8·i`), sinon ferme la session (les « accepted / disconnecting /
+  stop » vus sur les bornes) ; `updateClient` compte chaque session client i en marche dont la borne est marquée. cab1 a
+  pourtant accepté sa propre connexion et celle de cab2. Reste à voir `seqJoinModeSelectWait` (requête au maître,
+  retour 0x24 qui saute le duel) et les écarts entre le chemin LAN du loader et celui d'un seul PC. Le jeu écrit
+  `tmp/ping-targets.txt` (pour `etc/pinger.pl`, que rien ne lance) ; ses traces internes (`[mseqEntry]…`) passent par
+  un flux qui n'arrive pas dans les logs. Une fois ici, « [lan] server error Permission denied » sur les deux copies
+  (port 50765 libre ensuite, pas dans les plages réservées), passé au lancement suivant. Duel 3DX+ en pause chez Image
+  borne.
+- Suite (demande 162, « continue à étudier le code du jeu pour le link ») : la piste du MAC tombe (les deux bornes ont
+  le même, `00:D0:F1:00:00:01`, mais `clNet::setInterfaceAddress` ne garde d'`ifconfig.txt` que l'adresse et le masque).
+  Le flux de traces de `clMain` passe par `clLogBuf::sync`, qui coupe les lignes et les jette dans cette version :
+  `mt3LogBufInstall` (`patch.c`) le remplace pour Maximum Tune 3 et 3DX+, et les traces du jeu arrivent dans le log en
+  INFO, « Maximum Tune: … » (démarrage `[seqBoot] PCBn CONNECTED`, `[net] LINK COUNT 2`, écrans `４－１０．乱入モード選択
+  画面`…). Ici, après la transmission : `[seqEntry] カードなし`, `[net.s] 乱入選択要求 0`, `[mseqEntry] 乱入可能グループ
+  bit:0`, puis l'écran du duel. Build de test `releases/linuxloader-v3.0.14-ffbedition-20261031-linktest5-njz3-win32.zip`
+  (SHA-256 `b5b1d30eb33d398504945538344ab44fb0cf8b156803154be692c5ba287822a8`, exe
+  `a03979234c6f6e7c9cffb522b6a5412d317fbec8b5ce482db40c58bd184a9603`, mêmes fichiers que la -5, traces vérifiées depuis
+  le zip) envoyé à Image borne pour comparer sur les bornes (`linktest-logs\mt3dx5`).
+- Résultats `mt3dx5` / `mt3dx6` (linktest5) : les traces de cab1 sont celles d'ici jusqu'à l'écran du duel
+  (`４－１０．乱入モード選択画面`), qui se ferme seul 2,3 s plus tard (`[seqMain] 乱入設定 0`, « Refusing »). Dans
+  `clSeqJoinModeSelectThread::run`, le choix se valide au compte à rebours (10 s, 1/60 par image) ou par
+  `clMenuInput::chkSW(0x10)` : l'accélérateur qui passe au-dessus de 0,7 (`clMenuInput::exec`, front montant) ;
+  `setEnable` note l'état de la pédale à l'ouverture, un accélérateur tenu ne compte pas. Donc l'axe d'accélérateur des
+  bornes est repassé au-dessus de 0,7 dans ces 2,3 s : à voir avec Image borne (sa façon d'appuyer, vjoydffb qui écrit
+  aussi dans vJoy). Ici, l'écran reste jusqu'au choix.
+- Le cadre « USB DONGLE ERROR » vu sur cab1 : vrai défaut, déjà là avec la -5 (« [seqMain] HASP ERR feature failed »
+  partout, S/N en tirets). 3DX+ (`clHasp` et `clHasp2`, 12 endroits) cherche lui-même « Product=HASP » dans
+  `/proc/bus/usb/devices` avant chaque usage de la clé ; Maximum Tune 3 passe par `clHasp::isAvail`, déjà remplacé.
+  `/proc/bus/usb/devices` est maintenant un fichier du dossier temporaire du PC (`linuxloader-usb-devices.txt`, une
+  clé HASP HL, `filesystemShared.c`, `fopen` et `fopen64`) ; `namcoHasp.c` répond en plus à `hasp_get_sessioninfo`,
+  `hasp_free` et `hasp_get_size` (`clHasp2::open`). Ici : « HASP: login to feature 0xFFFF0000 », « [seqMain] HASP CLOCK
+  … », S/N sur le titre.
+- Build de test `releases/linuxloader-v3.0.14-ffbedition-20261031-linktest6-njz3-win32.zip` (SHA-256
+  `caea3697985884b3d8456f0c230e1269f87a87b1ca6a62d5a8b5e63579d40364`, exe
+  `ca278d518e4063b9bfb256d741527c7aa92a501766033a8d4f9c5ad806f8e10b`, mêmes fichiers que la -5). Vérifié depuis le zip :
+  Maximum Tune 3 à deux copies « 2 Cars in linked play » et S/N ; 3DX+ à deux copies, Accepting VS sur l'une, « Buy in
+  race and challenge » YES sur l'autre, puis les deux au choix commun de la rampe et de l'heure (« Waiting on other
+  player(s) »). Le `ll-deps` de mon dossier d'emballage a de nouveau disparu (vers 22:02, cf. demande 157) : le premier
+  zip linktest6 en manquait, refait depuis la -5. Envoyé à Image borne avec la marche à suivre (`linktest-logs\mt3dx7`).
+- Image borne : un seul programme écrit vJoy (pas de BFF ni de pédale), accélérateur sur l'axe Y côté négatif, une
+  pression = Y à 0,0 pendant 600 ms puis 0,5. Rejoué ici (36 images à fond puis relâché, rien ensuite) : l'écran du
+  duel reste ses 10 s et ne se ferme qu'au compte à rebours ; la différence est donc dans le chemin SDL / vJoy des
+  bornes. Trace ajoutée (`patch.c`, `clMenuInput::exec` accroché par `trampolineHook`) : « Maximum Tune: menu pedals,
+  accelerator X, brake Y » à chaque passage d'une pédale par 0,7 (valeurs de `clInputDevice`, +0x30 / +0x34) et « menu
+  input, accelerator (decide) / brake (cancel) » à chaque choix. Build `…-linktest7-…` (SHA-256 du zip
+  `d7039d04ad14d0a60a2010ba4ee7ce0a3ba6584c36547c855a8ec58eadfc573b`, exe
+  `81f92bfc6f4a7d17166b0c3216989369d626e3979df9164cef5d61427d6ec808`, mêmes fichiers que la -5, à la place de la
+  linktest6 que l'Image borne n'avait pas encore installée) ; vérifié depuis le zip, le duel à deux copies jusqu'à
+  `９－４－１．スタートランプ決定画面` et `１－１．時間帯選択画面`.
+
+### Fichier journal et sorties nommées (demande 160)
+- `[System] LOG_FILE` (vrai par défaut) : les lignes de la console d'un lancement de jeu aussi dans
+  `linuxloader.log`, à côté de `linuxloader.exe`, ou à la racine du dossier d'écriture quand il y en a un (le dossier
+  du loader n'est alors jamais écrit) ; dans le dossier temporaire de Windows s'il ne peut être fait là. Celui du
+  lancement précédent devient `linuxloader.old.log`. Texte brut : les couleurs (séquences ANSI) retirées, lignes en
+  CRLF ; en tête, la version, la date et la ligne de commande. Arrêté à 100 Mo (une ligne le dit, la console continue).
+- `log/logFile.c` : le processus que lance le front end ou le lanceur (le superviseur de `mainW.cpp`) fait passer sa
+  sortie et celle des processus du jeu (jeu, menu de test, jeu à nouveau) par un tube ; un fil la recopie dans la
+  console (ou là où elle allait : fichier ou tube d'un front end) et dans le fichier. Ce que le jeu a écrit avant
+  de planter est gardé (le tube est lu par un autre processus). Les processus du jeu écrivent sans tampon quand leur
+  sortie est un tube. Pas en mode agent (sa sortie est son protocole).
+- Le choix est lu par le superviseur dans le `linuxloader.ini` que lira le lancement (celui du dossier d'écriture
+  s'il existe), `--set System.LOG_FILE=…` par-dessus. Case « Écrire le journal dans un fichier (LOG_FILE) » dans
+  Tab > À propos : enregistrée aussitôt dans ce fichier (comme la case des sorties réseau), avec le chemin du journal.
+- Premier essai raté : `_dup2` fermait le handle de la sortie standard que gardait le fil de copie, Windows donnait
+  son numéro au tube, et le fil réécrivait dans ce qu'il lisait : 6 Go en quelques secondes puis blocage, fenêtre
+  de Hummer figée. Le fil a maintenant sa propre copie du handle (`DuplicateHandle`), et le plafond de 100 Mo.
+- Essais sur Hummer, lancé comme par un front end puis quitté par Échap : avec `--write-dir` (le journal à sa racine,
+  `.old.log` au deuxième lancement), sans (à côté de l'exe), et `--set System.LOG_FILE=false` (aucun fichier). La
+  case dans le lanceur écrit `LOG_FILE = false` puis `true`. La sortie de Hummer par Échap finit parfois en violation
+  d'accès (0xC0000005) : déjà le cas avec la release d'hier (2 fois sur 2), sans rapport.
+- Sorties réseau : en plus de `RawLamps` et des `lampN`, inchangés (une borne d'origine pilotée par BFF en JVS ne
+  doit rien perdre), OutRun 2 envoie `LampStart` (lamp0), `LampView1` (lamp4) et `LampLeader` (lamp2 ou lamp5), noms
+  de Supermodel que les scripts de BFF placent comme sur une borne Model 2/3, et `LampDriverL` / `LampDriverR`. Le
+  testeur peut refaire son mapping sur `RawLamps`/`lampN`, ou se servir des noms. Listés dans Tab > Sorties et réseau.
+- `iniParser.h` a sa garde `extern "C"` (inclus maintenant par `config.h`, aussi en C++).
+- MSVC compile ; MinGW non recompilé ; les lampes nommées non essayées en jeu (pas d'OutRun 2 sur ce PC).
+
+### Second retour du testeur d'OutRun 2 (demande 159)
+- OUTPUT TEST du menu de test, avec la 20261030 : Start → `lamp0`, View change → `lamp4`, Driver lamp L → `lamp2`,
+  Driver lamp R → `lamp5`. C'est la table de la demande 118 : les noms étaient justes. Chez lui, `lamp4` allume le
+  carré rouge de la vue 1, `lamp2` le carré jaune de la vue 4, `lamp5` le bouton Start rond jaune, et `lamp0` rien :
+  le branchement de ses lumières dans son outil de sorties est à refaire (Start sur `lamp0`, vue sur `lamp4`).
+  « Lampe de pilote » devient « Lampe de pilote G » (`lamp2`) et « D » (`lamp5`) dans Tab > Sorties et réseau.
+- TAIL LAMP : aucune `lampN` ne bouge. Elle ne passe par aucune des 20 sorties JVS ; peut-être par la carte servo
+  (`RawDrive`) ou une autre carte. Demandé : regarder `RawDrive` et `RawLamps` pendant TAIL LAMP ON/OFF.
+- Journal : le loader n'écrit aucun fichier, tout va à la console (le jeu tourne dans un second processus qui en
+  hérite). Pour le garder : depuis une invite de commandes, `linuxloader.exe "…\jeu.elf" > journal.txt 2>&1`.
+  Un fichier journal écrit par le loader lui-même est proposé au propriétaire.
+- Ressort : en type de borne DX puis SDX (menu de test), un rappel faible au centre qui croît avec l'angle, et plus
+  rien en dérapage ; la veille, en standard, aucun. Un ressort est par nature proportionnel à l'angle, et c'est le
+  jeu qui envoie (ou non) la commande de rappel à la carte servo selon le type de borne et la glisse : le modèle de
+  la carte suit ce qu'il reçoit. Explique le « volant mou » de la demande 143 (borne en standard). Conseil : DX
+  (SDX attend aussi la carte de mouvement). Les réglages du menu de test ont l'air de rester (type de borne gardé
+  d'un jour à l'autre), à confirmer.
+- MSVC compile ; pas d'essai en jeu (pas d'OutRun 2 sur ce PC).
+
+### Link de Dead Heat Riders et de Maximum Tune 3 (demande 157)
+- Analyse par deux sous-agents (désassemblage), copies des jeux de racecab1 dans `games\deadheatriders` et
+  `games\mt3` (sans les archives ni l'image disque).
+- **Dead Heat Riders** (essais d'Image borne : multicast reçu, mais LINKED= 1) : son groupe est borné à 91..99
+  (`clTestMode::loadGameOptionsParam`), TOTAL forcé à 4 par son menu GAME OPTIONS (qui ne montre que PCB ID), H = PCB0
+  + 10·TOTAL + 1 : 192.168.91.41 / .42, hors du /24 des PC, donc le statut de l'autre borne est jeté comme chez Maximum
+  Heat 3D. En plus `clNet::isResionCheck` (absent de Dead Heat et de MH3D) n'accepte une source que si les deux
+  derniers chiffres de son dernier nombre sont ≤ 4 : 192.168.1.5 (racecab2) jamais. Corrigé : `namcoLinkAddress`
+  (ex-`maxHeatAddress`) déplace aussi l'adresse de DHR dans le réseau du PC quand TOTAL ≥ 2 ; `networkBridge.cpp`
+  apprend des paquets de statut de l'autre borne (36 octets, type 0x1903, PCB0 en +0x1a, TOTAL en +0x1b) son adresse de
+  jeu, la donne comme source au jeu (`fromThisPc`) et la ramène à celle du PC pour ses envois et connexions
+  (`toThisPc`). Ici à deux copies (PCB 1 / 2, TOTAL 2) : « LINKED= 2 », choix de la moto, photo, départ de la même course
+  ensemble. Seul : boot de 60 s (il attend 4 machines), attract « LINKED= 1 », comme avant.
+- **Maximum Tune 3 / 3DX+** (aucun multicast reçu, « eth0 0.0.0.0 ») : lancé sans argument, il tourne en mode DEBUG de
+  Namco (`seqMain(argc == 1)`), sans `sudo ifconfig` : il lit `/tmp/ifconfig.txt` que `perl etc/ifconfig.pl` écrit.
+  Trois défauts du loader :
+  1. `sharedNamcoIfconfig` écrivait `/tmp/ifconfig.txt` à la racine du disque : le `/` de `/tmp/` est retiré comme
+     ailleurs (dossier `tmp` du jeu). Sur un link (`TotalMachine` ≥ 1 dans `tmp/data/testmode.lua`, soit 2 machines ou
+     plus), son adresse est celle du PC (`sharedLanAddress`) ; seul, comme avant.
+  2. Son boost::asio (`select_reactor`, réveillé par un `pipe`) attendait dans un `select` que le loader rendait vide dès
+     qu'un descripteur n'était pas un socket : aucun envoi. `socketSelect` prend les pipes (`pipeSocketSelect` :
+     `PeekNamedPipe` pour eux, `select` Winsock pour les sockets, par tranches d'1 ms).
+  3. Après un `accept` réussi, `errno` restait à EBADF (`_get_osfhandle` sur les descripteurs libres, dans
+     `sharedSocketFdNew`) ; son asio ne lit que `errno` : chaque connexion fermée aussitôt, le serveur jamais réarmé.
+     `osHandleOf` garde `errno`.
+  Ici à deux copies (`testmode.lua` : PcbId 0 / 1, TotalMachine 1) : boot « PCB ID:1 OK / PCB ID:2 OK », puis « 2 Cars
+  in linked play » sur les deux titres, aussi depuis le zip. Ses réglages : menu de test GAME OPTIONS (mode DEBUG : PCB
+  ID, TOTAL MACHINE, GROUP ID ; Service choisit, Test valide), `tmp/data/testmode.lua` sans CRC. 3DX+ : même moteur,
+  pas essayé (pas de copie).
+- Sans régression ici (dossier d'écriture normal, 2 pièces, Start) : OutRun 2, Dead Heat, Dead Heat Riders, Maximum Tune
+  3, Hummer, Race TV, R-Tuned, Ring Riders, Tuning Race, Tokyo Cop (57 à 60 FPS).
+- Build de test MinGW `releases/linuxloader-v3.0.14-ffbedition-20261031-linktest4-njz3-win32.zip`, SHA-256
+  `e641b6efcc77c5258cf61d30a768ec694dd8cdca7df4f87293722d8119583f51`, exe `5fb684632520180d9bdc8e07451b2426931aa7658813cc8a54d5d156741289c6` ;
+  réglages des deux bornes dans `linktest-logs\seeds-namco` ; protocole envoyé à Image borne (dont DHR seul sur les
+  deux bornes avec le même PCB ID, qui se voient maintenant sur le réseau).
+- À 11:13:01, tous les dossiers `ll-deps` de mon espace de travail (`%TEMP%\claude\…\scratchpad`) ont été effacés en
+  60 ms par un autre programme (pas le loader, qui n'efface que ses `linuxloader-nosave-*`) ; le premier zip linktest4
+  en manquait, refait depuis la -4. Les releases et les builds du dépôt sont intacts.
+- Essais d'Image borne sur les bornes (linktest4, logs et photos dans `linktest-logs\dhr3`, `mt3b`, `mt3dx`,
+  `dhr-solo`) :
+  - Dead Heat Riders relié : lignes « Link: » attendues (.41 / .42), « LINKED= 2 » sur les deux, même ville, même
+    grille (8TH / 7TH).
+  - Maximum Tune 3 relié : « 2 Cars in linked play », rampe de départ choisie à la majorité, course « 2/2 » / « 1/2 »,
+    chacun voit la voiture « GUEST » de l'autre. Hors link : avec 2 crédits, Start (vJoy 4, `P1_Start`) ne lance pas
+    la partie, accélérateur plus View (vJoy 5) oui ; à voir.
+  - Maximum Tune 3DX+ pas relié : les deux logs ont bien « Link: Maximum Tune's address is this PC's » (.4 / .5) et le
+    multicast, mais les deux bornes se disent ID:1 (cab1 : ID:2-4 NG puis « Could not read Ghost Battle data » ; cab2 :
+    les quatre « チェック中… ») : 3DX+ ne prend pas son PCB ID dans `tmp/data/testmode.lua` (PcbId 1 sur cab2), ou le
+    lit ailleurs. Pas de copie du jeu ici pour le vérifier.
+  - Dead Heat Riders seul sur les deux bornes, PCB ID 1 par défaut : chacune joue seule, sans gel. Les deux se donnent
+    .41, et l'autre borne est montrée au jeu sous .41, sa propre adresse : il l'ignore.
+
+### Release 3.0.14 -4 du 31/10 (demande 156)
+- Arbre propre, `e34fe0f` déjà poussé. Release MinGW, `RELEASE_SUFFIX` « -4 », 50 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261031-4-njz3-win32.zip`, 19 041 101 octets, SHA-256 du zip
+  `d4367a92702fddb558a735450225634017dbb393b400953d8951c6781f2b638e`, de `linuxloader.exe`
+  `0857a903189bedd5a0167cedc701e0de5a8381b265e072ae193beda5b580f724` ; mêmes fichiers que les précédentes. Par
+  rapport à la -3 : le filtre des fichiers essentiels (155, `TEMP_WRITES`).
+- Vérifié depuis le zip : `--version` « …-20261031-4-njz3 », 97 « # Default: » (`TEMP_WRITES` en plus), 91 jeux,
+  OutRun 2 en mode agent avec un dossier d'écriture : 60 FPS. Image borne prévenue pour la déployer (le propriétaire
+  l'a demandé ; la -3 n'avait pas été déployée).
+
+### Dossier d'écriture refusé : seuls les fichiers essentiels en copie (demande 155)
+- Demande du propriétaire, relayée par windowsloader (son commit `58e47e3`) : avec un dossier d'écriture refusé, des
+  copies dans `%TEMP%` seulement pour les fichiers jugés essentiels, toute autre écriture refusée ; les mêmes moyens
+  que windowsloader.
+- Le filtre (`writeDir.c`, `essential`) porte sur le nom du fichier (le dernier élément du chemin), sans la casse,
+  `*` et `?`, motifs séparés par « ; ». Il réunit `[Paths] TEMP_WRITES` (`linuxloader.ini`, ou `--set
+  Paths.TEMP_WRITES=…` ; vide par défaut, commenté dans le fichier d'exemple : 97 « # Default: »), ce que déclare le
+  module d'un jeu (`writeDirTempWrites("…")`, aucun pour l'instant : pas de jeu essayé qui en ait besoin), et les
+  fichiers du loader : l'EEPROM et la SRAM (`EEPROM_PATH`, `SRAM_PATH`, par `mainW.cpp`), `hasp.bin` et
+  `ifconfig.txt` (Namco, relus par le jeu).
+- Le reste est refusé : `fopen`/`open`/`creat` en écriture rendent une erreur (EACCES), comme `mkdir`, la suppression
+  d'un fichier et `rename` vers un nom non essentiel ; le log nomme chaque chemin refusé une fois, jusqu'à 300 (« write
+  folder refused: file … not written »), pour savoir quoi mettre dans `TEMP_WRITES`.
+- Essayé ici avec un dossier interdit en écriture (icacls), 2 pièces et Start : OutRun 2, Dead Heat, Nirin, R-Tuned,
+  Hummer, Race TV, Ring Riders, Tuning Race, Tokyo Cop démarrent et vont à leurs menus, 57 à 60 FPS, avec seulement
+  l'EEPROM et la SRAM en copie (plus `ifconfig.txt` pour Dead Heat) ; refusés par exemple les fichiers de
+  `save0/testmode` de Dead Heat, les `planner/*.dat` de Nirin (143), `tmp\warning` de R-Tuned, les `switch.bin` des
+  Gaelco. Rien de modifié à côté de l'exe ni dans les jeux. `--set Paths.TEMP_WRITES=*_param.dat; find.txt` sur Nirin :
+  28 fichiers en copie, 117 refusés. Hummer a montré deux fois « The CALIBRATION SETTING has not been set correctly »,
+  puis plus (dossier refusé ou non) : intermittent, pas lié. Dead Heat attend ses PCB 2 à 4 avec ou sans refus (les
+  réglages de son dossier local).
+
+### R-Tuned sur les bornes, et la release 3.0.14 -3 (demande 154)
+- Essais d'Image borne (linktest3, SRAM de `linktest-logs\seeds-rtuned`) : les deux bornes échangent leurs paquets
+  (0xa4 puis 0xd8, plus de 10 000 de chaque côté) et se voient au salon, mais cab1 ne prend jamais son Start (rt2 à
+  rt4), puis ni pièce ni Start même en attract. Refait ici à deux copies avec les mêmes SRAM et la même séquence
+  (Start sur la copie 2, puis sur la copie 1 pendant le compte à rebours) : la copie 1 entre, les deux arrivent
+  ensemble au choix de la voiture. SRAM échangées (rt5) : contrôle réseau bloqué, normal (l'adresse vient de
+  `IP_CAB<LINK ID>`) ; SRAM et `IP_CAB1`/2 échangés (rt6) : le problème suit la machine cab1, pas le LINK ID 1.
+- Cause dans les logs : à partir de rt2 (10:17), cab1 trouve vJoy par son GUID mais ne l'ouvre pas (ni « SDL
+  CONTROLLER 0 » dans l'en-tête, ni « Haptic opened », retour de force par le repli rumble) ; tous les essais de cab1
+  jusqu'à mt3 (10:06), avec le même exe, l'ouvraient. Probablement un autre programme qui tient vJoy sur racecab1
+  (un loader resté en vie, l'outil de retour de force) : à vérifier sur place par Image borne. `SDL_OpenJoystick` /
+  `SDL_OpenGamepad` en échec ne laissaient aucune trace : `sdlInput.c` écrit maintenant « Controller of P1 (…) not
+  opened: <SDL_GetError> » (`ae1dd5a`, poussé ; le cas d'échec n'a pas pu être provoqué ici).
+- Release MinGW de `ae1dd5a`, `RELEASE_SUFFIX` « -3 », 51 avertissements :
+  `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261031-3-njz3-win32.zip`, 19 040 388 octets, SHA-256 du zip
+  `99e0ddbc662d627058da887bb8e43d49011e4bb1f80de1f2df2b782497de2d40`, de `linuxloader.exe`
+  `d076b7e3037027a88ef9535a82392fd0de8094d978fa2ab864b67770e5aa523f` ; mêmes fichiers que les précédentes. Vérifié
+  depuis le zip : `--version` « …-20261031-3-njz3 », 96 « # Default: », 91 jeux, OutRun 2 en mode agent 60 FPS.
+  Image borne prévenue pour la déployer sur les bornes.
+
+### Release 3.0.14 -2 du 31/10 (demande 153)
+- `4a20866` (151) et `b4ae013` (152) poussés sur `dev/ffbedition`. Arbre propre, HEAD `b4ae013` ; `version.h` mis le
+  temps du build à 3.0.14 avec `RELEASE_SUFFIX` « -2 » (deuxième release du jour), puis remis par `git checkout` ;
+  MinGW de zéro dans un dossier neuf, 51 avertissements.
+- `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261031-2-njz3-win32.zip`, 19 040 295 octets ; SHA-256 du zip
+  `053ea8e563b368c430d75ddc8ae4876f8f8ec09ed4c487d8abc66b3d751e62ed`, de `linuxloader.exe`
+  `344e9601a073fe6ae9914a176bd2ad6df7eb99d73d272a23777895513067c254` ; `ll-deps` et `lang/` comme la release du matin
+  (mêmes fichiers, `ll-deps` identiques ; `fr.po` avec les deux textes de la notification). Par rapport à elle : le
+  link (151) et le dossier d'écriture refusé (152).
+- Vérifié depuis le zip extrait dans un dossier vierge : `--version` → « Build: linuxloader-v3.0.14-ffbedition-
+  20261031-2-njz3 FFB Edition » ; `--create config` → 96 « # Default: » ; `--list-games` → 91 jeux, link « yes » pour
+  les Gaelco et le moteur Dead Heat ; OutRun 2 en mode agent avec un dossier d'écriture : 60 FPS, pièce ; Ring Riders à
+  deux copies sur ce PC : 57 FPS chacune. Image borne prévenue.
+
+### Dossier d'écriture inutilisable (demande 152)
+- Règle du propriétaire pour tous ses émulateurs (relayée par la session Flycast ; Supermodel et Flycast l'appliquent) :
+  si `--write-dir` / `WRITE_DIR` ne peut pas servir, ne jamais écrire dans les dossiers modèles (à côté de l'exe, le
+  dossier du jeu), les écritures sont perdues, la lecture des fichiers habituels reste permise ; pas de fichier de log,
+  même temporaire ; une notification de 20 s au démarrage, texte imposé. Avant : W impossible à créer → le loader
+  écrivait dans le dossier du jeu ; W en lecture seule → utilisé sans contrôle.
+- `writeDirSettings` crée W puis y crée, écrit et efface un fichier sonde (`usable`) ; `writeDirEnterGame` fait de même
+  pour `W\<jeu>`. Si l'un échoue : log_error avec la raison (« it cannot be made (error 3) », « a file cannot be
+  created in it (error 5) »), le dossier est « refusé » (`writeDirRefused`). Alors : pas de copie des réglages ni de
+  graines, le dossier courant reste celui du jeu, les lectures prennent les fichiers habituels ; un fichier écrit va
+  dans une copie à lui (`shadowOf`) dans `%TEMP%\linuxloader-nosave-<pid>`, faite depuis l'original quand le mode le
+  garde (r+, a), relue jusqu'à la fin de la partie et effacée ensuite (`atexit`, et au lancement suivant les dossiers
+  des processus finis : la sortie de l'agent passe par `_exit`). Il le fallait : le loader écrit l'`eeprom.bin` au
+  démarrage (adresse IP, région) et s'arrêtait sur « Error setting the new IP address » quand l'écriture échouait, et
+  des jeux relisent ce qu'ils écrivent (`ifconfig.txt` de Namco). `mkdir`, `remove`, `rename` sans effet sur le
+  disque (rename recopie dans la copie de la cible). Aussi refusés : les dossiers `tmp` du démarrage, les GUID des
+  manettes dans `controls.ini`, l'enregistrement des réglages et des contrôles par le menu Tab.
+- Notification : `overlayInit` affiche 20 s en haut à gauche « Cannot write to the write folder », le chemin de W, puis
+  « Nothing is saved: the settings and the game saves are read from the usual folders and not written. » (en
+  français par `lang/fr.po` selon `LANGUAGE`, `guiWriteFolderNotice`). La surcouche de messages fait maintenant
+  plusieurs lignes, coupées à la largeur de l'écran du jeu (`TTF_RenderText_Blended_Wrapped`, 512 caractères) ; la
+  commande `screen` de l'agent la montre (ce que voit le joueur).
+- Essayé avec OutRun 2 en mode agent : W interdit en écriture (icacls), W sous un fichier (impossible à créer) et W
+  normal. Les deux premiers : le jeu tourne (60 FPS, pièce), notification à l'écran, rien de modifié à côté de l'exe
+  ni dans le dossier du jeu, dossier de copies du lancement précédent effacé. Le normal : comme avant
+  (`linuxloader.ini`, `controls.ini`, `eeprom.bin`, `sram.bin` dans W), pas de notification. MSVC et MinGW compilent.
+- Pas de fichier de log du loader de toute façon (console seulement). Le fichier d'OpenAL (`%TEMP%\linuxloader-
+  alsoft.ini`, Namco N2) et les commandes explicites (`--create config`, le sélecteur de jeux) ne changent pas.
+
+### Link pour tous les jeux, et sur un seul PC (demande 151)
+- Demande : le link de tous les jeux Lindbergh qu'on a (avec le Server Box d'Initial D japonais, sans ALL.Net), aussi
+  en local, et le link des jeux pas encore marqués (Namco, Gaelco). Les essais sur les bornes reviennent à Image
+  borne. Jeux Lindbergh à link absents d'ici et de racecab1 (Harley, Too Spicy, Virtua Tennis 3, Virtua Fighter 5,
+  Initial D 5 japonais, After Burner Climax) : laissés de côté (choix du propriétaire). Copiés depuis racecab1 dans
+  `games\` : R-Tuned, Initial D 4 japonais, Hummer Extreme, Race TV, Initial D 4 et 5 Export, Dead Heat ; et les
+  sauvegardes link des deux bornes (`Saves\linuxloader_link_cab1` et `_cab2`) dans le scratchpad. Analyse des
+  exécutables de R-Tuned, Initial D 4 japonais, des jeux Namco et des Gaelco par quatre sous-agents (désassemblage).
+- **Link sur un PC** : `[Network] LOCAL_LINK_ADDRESS` = l'adresse de la copie (127.0.0.2, 127.0.0.3...), une copie du
+  loader par borne, chacune son dossier d'écriture. Elle est l'eth0 du jeu (avant l'adresse qu'un jeu Namco se donne),
+  `OR2_IPADDRESS` et `SRTV_IPADDRESS` ; `IP_CAB1` à 4 et `ID_IP_SEAT_1`/2 listent les adresses des copies. Le pont
+  réseau lie à l'adresse de la copie les sockets liées à toutes les adresses (ou à une adresse de broadcast) et celles
+  qui envoient sans être liées ; refuse comme sur un réseau le `bind` à l'adresse d'une autre copie (Hummer essaie
+  chacune) ; envoie un broadcast (x.x.x.255) ou un multicast (224/4, groupe pris sans Winsock) à chacune des adresses
+  127.0.0.2 à 9, celle de l'envoyeur comprise : le loopback de Windows n'en transporte pas (vérifié). MAC d'eth0 propre
+  à chaque copie. Essayé ici, deux copies en mode agent, NVRAM link des bornes :
+  - OutRun 2 : diffusions de 1248 octets reçues des deux copies, partie à deux, même course (1P rouge, 2P jaune) ;
+  - Hummer : plus d'Error 1303, paquets entre les deux ; Race TV : MAIN « Network Initialize… Success » puis
+    « 2 PLAYERS GAME CAN BE HELD » ; Initial D 5 Export : paquets de 1024 octets entre les sièges (captures noires) ;
+  - R-Tuned : course à deux à Hong Kong (P1/P2) ; Dead Heat : « LINKED= 2 », menus en même temps.
+- **R-Tuned** : la SRAM (LINK ID en `0xc011`, nombre de bornes en `0xc019`, CRC32 sans XOR final de
+  `[0xc004, 0x1c000)` en `0xc000`, doublée en `0x1c000`) est lue maintenant à travers le dossier d'écriture ;
+  `rtunedBind` passe par le pont réseau (il appelait le `bind` de Winsock avec le numéro de socket du jeu) et met
+  2 s de délai de réception (le `recvfrom` du fil de réception attend sinon pour toujours à la fin du link : `alarm`
+  ne fait rien ici) ; gardes pour LINK ID 0 et patches réseau coupés. UDP 10600 en unicast, rien à régler de plus que
+  le menu de test (LINK SETTING) et `IP_CAB1`/2.
+- **Jeux Namco** : Dead Heat, Maximum Heat 3D, Dead Heat Riders, Maximum Tune 3 et 3DX+ ont le même moteur :
+  multicast 225.0.0.1:50765 et TCP 50765, l'adresse du jeu = `ifconfig eth0 192.168.GROUP.H` (menu de test, GAME
+  OPTIONS : PCB ID, TOTAL MACHINES, NET GROUP ; `testmode_game_options.bin`, CRC-16/ARC des quatre entiers au début et
+  à la fin). Entre bornes : le groupe est pris, et les envois partent, sur l'adresse du PC qui est dans le /24 du jeu
+  (NET GROUP = 1 pour le réseau 192.168.1.x des bornes), plus sur la carte que choisit Windows (celle du VPN de
+  TeamViewer) ; `ifconfig.pl` reconnu sous toutes ses formes (Maximum Tune 3 : `perl etc/ifconfig.pl > /tmp/…`,
+  laissé sans réponse jusqu'ici : jamais de link). Les cinq jeux marqués « link » dans la liste des jeux.
+- **Nirin** (pas encore) : ses quatre adresses (`clConfig::getIPString`, `0x08084B80`) sont `IP_CAB1` à 4 avec les
+  patches réseau, `su -c 'ifconfig eth0 …'` reconnu ; en local, `PCB_ID` 1/2 et `IS_BATTLE` dans
+  `save0\testmode\testmode_game.lua` (`CHECK_SUM` = somme des valeurs), son réseau ne démarre pas (une seule socket,
+  pas de `ifconfig`) : à chercher.
+- **Initial D 4 japonais** (pas vérifié) : le VS passe par le Server Box du magasin (UDP 13346, paquets « IDBP » de
+  0x210 octets) ; le loader le joue : il répond à la recherche d'un siège (0x0e, broadcast vers 192.168.37.255) comme
+  le serveur (0x0f, depuis 127.0.0.1), à ses signes de vie (0x10), et passe sa demande d'appairage (4) à l'autre
+  siège (`ID_IP_SEAT_1`/2, ou les copies) ; les sièges se parlent ensuite directement. eth0 = son `ID_IP_SEAT` ;
+  patch de `tickWaitDHCP` en tête de fonction (`0x082cb6bf`). Siège : EEPROM `0x102F` (bloc de 0x70 octets en
+  `0x1000`, CRC32 inversé, doublé en `0x1070`). En local, deux copies avec A1/A2 : son réseau ne démarre pas (pas
+  d'envoi), captures noires : à voir à l'écran sur une borne.
+- **Gaelco** : les trois jeux en link, essayés ici à deux copies (jeux copiés de racecab1 dans `games\` : `home\`,
+  `etc\` et les fichiers de la racine de l'image, `lib\` et `bin\` vides pour que le loader reconnaisse l'image).
+  - **SIGIO** : Tuning Race et Ring Riders ne lisent leurs données (et n'envoient leurs accusés) que dans un
+    gestionnaire SIGIO, sur les sockets mises en `O_ASYNC` par `fcntl`. Le loader garde ce gestionnaire
+    (`sigaction(29)`), note les sockets `O_ASYNC` (`F_GETFL` les rend) et l'appelle quand l'une a des données : depuis
+    les appels que le jeu fait sans cesse (`time`, `gettimeofday`, `clock_gettime`, les sommeils, `poll`, `select`,
+    `recvfrom`, `sendto`, au plus toutes les 250 µs), et depuis un fil à lui qui attend ces données pendant que le jeu
+    attend ailleurs (l'échange d'images) ; un appel à la fois, jamais depuis le gestionnaire lui-même.
+  - `SOCK_PACKET` (type 10) : une socket UDP à la place, pour les ioctls (MAC, adresse d'eth0) ; MII : `SIOCGMIIPHY`
+    et `SIOCGMIIREG` répondent un câble branché (BMSR `0x782D`) ; `IP_MTU_DISCOVER` accepté sans le passer à Winsock
+    (son option 10 y est `IP_MULTICAST_TTL`).
+  - MAC : par copie en local (dernier nombre de l'adresse), et entre bornes les deux derniers octets de l'adresse du
+    PC sur son réseau (la carte qui mène à Internet) : Ring Riders numérote ses bornes dans l'ordre des MAC.
+  - Entre bornes, le broadcast vers le .255 de la Base IP (90.0.0.255 tel que les bornes sont livrées ; Ring Riders
+    toujours celui-là) va au broadcast du réseau du PC : Windows l'enverrait à sa passerelle. Pas essayé sur borne.
+  - **Tokyo Cop** : ses commandes d'interface 8 et 9 lisent et écrivent aussi des ports (`params[0]` ≥ 0x100) :
+    l'esclave attend le retour de trame sur 0x3DA (`wait_vsync_raw`) et décale le sien par le CRTC (0x3D4,
+    `setScanLines`) ; le loader y répondait comme à un registre des commandes (0x80, bit 3 jamais levé) : l'esclave
+    restait bloqué dès la première synchro. Le port 0x3DA est lu maintenant comme par `inb`, les écritures ignorées.
+  - Réglages : `switch.bin` (`/home/save0` et `save1` de l'image) : en-tête de 16 octets (`cd ab 34 12`, 0, ?, somme
+    des octets signés des données), puis `Switch::sw`. Tuning Race : mode link (0, 1 à 4) en +0x5c des données, Base IP
+    en +0x80 (entier, 90.0.0.232 = `0x5a0000e8`), menu de test Link ; Tokyo Cop : mode (0, 1 maître, 2 esclave) en
+    +0x28, l'esclave se connecte à +0x34 (adresse du maître), menu de test Link settings ; Ring Riders : rien à régler.
+  - Essais ici, deux copies : Ring Riders « cable 02 », les deux MAC listées, choix du pilote en même temps (« 1up
+    SELECTING » sur l'autre), course à deux, 57 FPS chacune ; Tuning Race « LINK NOW!! » puis « LINKED!! », témoins
+    1Up et 2Up, chaque copie voit l'autre dans `maskMaquinasLinkadas`, 60 FPS ; Tokyo Cop maître et esclave reliés
+    (`linkStablished`, PLAYER 1 et PLAYER 2), course à deux, 57 FPS. « MOTION SYSTEM ERROR! » de Tokyo Cop : aussi en
+    jeu seul (la plateforme), pas lié au link. Les trois jeux marqués « link » dans la liste des jeux.
+- **Dossier d'écriture et images disque** (défaut trouvé avec les Gaelco) : les chemins absolus d'une image Linux
+  hors du dossier de l'exécutable (`/home/save0/switch.bin`) passaient à côté du dossier d'écriture : le jeu lisait et
+  écrivait dans l'image elle-même (sur les bornes, le partage des jeux). Ils vont maintenant dans
+  `WRITE_DIR\<jeu>\linuxroot\…`, lus d'abord là puis dans l'image (`writeDirImageRoot`).
+- **Maximum Heat 3D** (trouvé aux essais d'Image borne : « ID:2 CHECKING... », LINKED= 1 malgré le multicast reçu
+  des deux côtés) : son groupe est borné à 32..63 (`clTestMode::loadGameOptionsParam`, 1 devient 32), son adresse
+  192.168.G.H avec H = 105 + 10·TOTAL + PCB ID − 1 (`setInterfaceAddress`) ; `clNet::receive<clProtocolStatusData>`
+  jette un statut venu d'un autre /24 que son eth0, et l'IP de l'autre borne est reconstruite par son /24 plus l'octet
+  bas de la source. Celle-ci étant l'adresse du PC (192.168.1.x), rien ne passait. Le loader met son adresse, sur un
+  link (TOTAL ≥ 2), dans le réseau du PC (192.168.32.125 → 192.168.1.125, `maxHeatAddress`), comme Dead Heat avec NET
+  GROUP 1 ; le groupe du jeu ne change pas. `arping.txt` absent = pas de conflit de PCB ID (le laisser absent). Pas
+  essayé ici (pas de copie, un seul PC).
+- Sans régression en jeu seul (mode agent) : OutRun 2, R-Tuned, Dead Heat, Nirin (60 FPS, pièces) ; Ring Riders,
+  Tuning Race et Tokyo Cop (57, 60 et 57 FPS).
+- Build de test MinGW pour Image borne : `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261031-linktest-njz3-
+  win32.zip`, SHA-256 `78013734c5f791c64b67009f744a83df74448e17db3fd33c0f1b6c8316564d0a`, exe
+  `ba4e607a78d1eb841ce033f135aaee95d33a8edd79e5a0cd3f4843fcd71f0b8c` ; `--version` « …-20261031-linktest-njz3 »,
+  96 « # Default: », OutRun 2 vérifié depuis le zip.
+- Second build de test, avec les Gaelco et le dossier d'écriture des images : `…-20261031-linktest2-njz3-win32.zip`,
+  19 036 351 octets, SHA-256 `b4f206185620c3cea736925e9fbb95cd8dff970b5364fc4b6389a185b68e1131`, exe
+  `5dbec2d17489f6c672302e13e55c4cce35982f986921fc26223142e60226bc7b` ; mêmes fichiers que le premier, `--version`
+  « …-20261031-linktest2-njz3 », 96 « # Default: », Ring Riders à deux copies depuis le zip (57 FPS chacune). Pour
+  Image borne : `emulateurs\linktest-logs\tools` (`namco_options.py`, `gaelco_switch.py`) et
+  `linktest-logs\seeds-gaelco\cab1|cab2` (Tuning Race link 1/2, Tokyo Cop maître/esclave vers 192.168.1.4). Rien de
+  commité.
+- Troisième build, avec Maximum Heat 3D : `…-20261031-linktest3-njz3-win32.zip`, 19 037 122 octets, SHA-256
+  `4530f3ca32ab42d3bcb11c0a39c65651f17386c4ff1f559503b20e442fd96a72`, exe
+  `72d2be9d36261bd3acc24c0d72b0482df23bb175e2b180db2f5088aec59d41ea` ; Tuning Race à deux copies depuis le zip
+  (60 FPS) ; `sharedLanAddress` vérifié ici (192.168.1.134 choisie parmi les cartes VPN et virtuelles).
+
+### Release 3.0.14 du 31/10 (demande 150)
+- Arbre propre, HEAD `8f1a94c` (= origin) ; `version.h` mis le temps du build à 3.0.14, sans `RELEASE_SUFFIX`
+  (première release du jour), puis remis par `git checkout` ; MinGW de zéro dans un dossier neuf, les 52
+  avertissements de la -5, aucun dans `sdlInput.c`.
+- `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261031-njz3-win32.zip`, 18 390 510 octets ; SHA-256 du zip
+  `9523e5e13f4edd7919920b6f1ccc7d5729bc48508019b0d9af7678be3d8323af`, de `linuxloader.exe`
+  `2022987227ce4cf7da51b42faf2b732000dcf988c98f62c21be38d0a186e5450` ; `ll-deps` et `lang/` comme la -5. Par
+  rapport à la -5 : Boost, GearUp et GearDown dans les jeux Namco et Gaelco (demande 149).
+- Vérifié depuis le zip extrait dans un dossier vierge : `--version` → « Build: linuxloader-v3.0.14-ffbedition-
+  20261031-njz3 FFB Edition » ; `--create config` → 95 « # Default: » ; `--list-games` → 91 jeux ; OutRun 2 en mode
+  agent caché : 60 FPS, pièce, retour de force (centrage). La correction 149 n'est pas rejouée avec cet exe (le mode
+  agent ignore les manettes, voir 149). Image borne prévenue.
+
+### Boost et vitesses dans les jeux Namco et Gaelco (demande 149)
+- Trouvé par Image borne : dans Dead Heat, Dead Heat Riders, Maximum Heat 3D, Nirin, Maximum Tune 3 et 3DX+ (carte N2
+  de Namco) et dans les jeux Gaelco (vu sur Tuning Race), les boutons de `Boost`, `GearUp` et `GearDown` du
+  `controls.ini` (boutons 7, 9 et 10 de vJoy) n'arrivent pas au jeu. `fixPlayerForAction` (`sdlInput.c`, code
+  d'origine) envoie toujours ces trois actions au joueur 2, la convention des jeux Sega, alors que `remapPerGame` les
+  met sur le joueur 1 pour ces deux groupes (`deadHeatIo.c` et `gaelcoIo.c` ne lisent que le joueur 1) ; le groupe
+  Dead Heat met même celles du joueur 2 à « rien ».
+- Corrigé : pour `GROUP_DEAD_HEAT` et `GROUP_GAELCO`, le joueur du `controls.ini` est gardé (une clé sans `P2_` donne le
+  joueur 1). Les autres jeux ne changent pas.
+- Le mode agent ne le voyait pas : `set` pose l'action directement, et `pollEvents` jette les événements des
+  périphériques. Essayé avec un exe de test qui laissait passer ceux des manettes (modification retirée ensuite) :
+  Nirin, `controls.ini` du build, vJoy 1 (`GearUp = JOY0_BUTTON_8`, `GearDown = JOY0_BUTTON_9`) ; avant la correction
+  les boutons du joueur 1 restent à 0, après ils passent à 128 puis 64 (ses boutons 3 et 4, montée et descente). Pas
+  essayé sur un jeu Gaelco (pas de copie locale) ni sur une borne.
+
+### Release 3.0.14 du 30/10, -5 (demande 148)
+- Pull : `2755d46..5237912`, la fusion avec upstream 3.0.14, Écran et Agrandissement (145, 146) et la -4 faite en MSVC
+  sur ORION (147). Le code est celui de la -4 (seul `NOTES.md` a changé depuis `e2aa045`) : la -5 en est le build
+  MinGW, à la demande du propriétaire, dans `emulateurs/releases` sur BERSTETT.
+- `version.h` mis le temps du build à 3.0.14 avec `#define RELEASE_SUFFIX "-5"`, puis remis par `git checkout` ; MinGW
+  de zéro (MSYS2 `C:\msys64\mingw32`, Ninja, Release) dans un dossier neuf. 52 avertissements, tous dans du code
+  d'upstream ou d'avant ; `'scale' is used uninitialized` (`sprSetPrintFont`, `patchResolution.c`) est une fausse
+  alerte de GCC (la variable est initialisée, lue par un cast de pointeur).
+- `emulateurs/releases/linuxloader-v3.0.14-ffbedition-20261030-5-njz3-win32.zip`, 18 390 508 octets ; SHA-256 du zip
+  `206805990d8e39b9d760be13d2aaef68a19ecfe2601db284a72b9aca303b5493`, de `linuxloader.exe`
+  `6b0057f33dfff7de9577ad02dd1559b7e86e821771303480b87d258a7d4cbc61` ; `ll-deps` (16 fichiers, `zink/` compris) repris
+  de la -2 ; `lang/` du build (`fr.po` à 285 textes). Pas de `controls.ini` dans le zip (comme les autres builds MinGW,
+  à la différence de la -4).
+- Vérifié depuis le zip extrait dans un dossier vierge : `--version` → « Build: linuxloader-v3.0.14-ffbedition-
+  20261030-5-njz3 FFB Edition » ; `--create config` → 95 « # Default: », avec `DISPLAY_INDEX`, `SCALING_FILTER` et
+  `BUTTONS_FROM_ONE` ; `--list-games` → 91 jeux ; OutRun 2 en mode agent caché : 60 FPS, pièce prise, retour de force
+  (centrage) ; l'erreur GL 1282 de `predrawFilterShader` était déjà là avec la -2. Les autres jeux ne sont pas relancés
+  ici. Image borne prévenue.
+
+### Release 3.0.14 du 30/10, -4 (demande 147)
+- Arbre propre, HEAD `e2aa045` (= origin) ; `version.h` mis le temps du build à 3.0.14 (le changelog d'upstream) avec
+  `#define RELEASE_SUFFIX "-4"` (quatrième release du jour), puis remis par `git checkout` ; MSVC de zéro
+  (`msvc-x86`, `--clean-first`).
+- `E:\Arcade\emulateurs\dev\release\linuxloader-v3.0.14-ffbedition-20261030-4-njz3-win32-msvc.zip`, 17 313 834
+  octets ; SHA-256 du zip `1653df13c28acbe13384f9cff3ec9763c2edfaa4f9d7aaf6a9018526c361945d`, de `linuxloader.exe`
+  `f6e129e10e8fd4105b8a0d7542188a090b7d1d9ed38d8341022bbcb337572733`. Par rapport à la -3 de 19h38 : l'exe et les
+  deux fichiers de `lang/` changent ; `ll-deps` (16 fichiers, `zink/` compris) et `controls.ini` identiques.
+- Vérifié depuis le zip extrait dans un dossier vierge : `--version` → « Build: linuxloader-v3.0.14-ffbedition-
+  20261030-4-njz3 FFB Edition » ; `--create config` → 95 « # Default: », avec `DISPLAY_INDEX` et `SCALING_FILTER` ;
+  Hummer en agent caché : écran titre, pièce → CREDIT(S) 1, 33,1 ms par image, comme la -3 mesurée juste avant.
+- Image borne (Berstett) prévenue : chemin sur ORION et `\\ORION\E$\…`, empreintes, nouveautés depuis la
+  20261030-2 (option « sauter les contrôles » d'OutRun, fusion 3.0.14, Écran et Agrandissement), ce qui n'est pas
+  vérifié. Message remis, lecture non confirmée (session à distance).
+
+### Écran et filtre d'agrandissement dans Affichage (demande 146)
+- « Écran » (`DISPLAY_INDEX`) : les écrans dans l'ordre de SDL, « 1: PHL 325E1 (2560 x 1440) » ; la fenêtre du jeu
+  s'ouvre sur celui choisi au prochain lancement (`getTargetDisplayID` d'upstream) ; « Écran 3 (non branché) » pour
+  un numéro au-delà. « Agrandissement » (`SCALING_FILTER`) : Lisse (LINEAR) ou Pixels nets (NEAREST), relu à chaque
+  image, l'image suit en jeu. Les deux écrits par « Sauvegarder » dans `[Display]`.
+- La zone des onglets a maintenant une largeur fixée : la largeur visible moins une barre verticale, 480 au moins.
+  Laissée à ImGui, elle gardait pour les textes coupés la largeur d'avant l'arrivée d'une barre verticale : textes
+  coupés au bord et barre horizontale (l'onglet Affichage, plus long de deux lignes, dépasse dans le lanceur).
+- Essayé dans le lanceur : la liste des écrans (un seul ici), « Pixels nets » choisi puis enregistré
+  (`SCALING_FILTER = NEAREST`, `DISPLAY_INDEX = 0`, avec leur « # Default: »).
+
+### Merge avec upstream 3.0.14 (demande 145)
+- `lindbergh-loader/linuxloader` `87ffd44` fusionné (`23e0636`, poussé) : passthrough JVS réécrit (PR #41),
+  `DISPLAY_INDEX` (écran du jeu), `SCALING_FILTER` (LINEAR/NEAREST), bouton de rechargement de Rambo en JVS émulé,
+  shaders GSEvo et OutRun pour Intel/Mesa, viewport d'After Burner Climax sous Windows, `stat64` pour les partages
+  NFS, touches du pavé numérique (`KEY_KP_7`, `KEY_KP_PLUS`...) et gâchettes de manette sur des boutons.
+- Conflits : configuration (la nôtre, plus `DISPLAY_INDEX` et `SCALING_FILTER`, aussi dans le `linuxloader.ini`
+  commenté) ; affichage (notre `blitPresent`, le filtre appliqué à sa copie et à l'image courbée) ; passthrough JVS ;
+  lecteur de cartes (notre chemin par le dossier d'écriture, avec le `stat64` d'upstream sous Linux) ; `jvs.c` (les
+  deux fonctions) ; After Burner Climax (le détour en double commenté comme upstream).
+- Passthrough JVS : la réécriture d'upstream est prise (lecture synchrone, plus de fil de lecture ni de trame vide
+  au bout de 200 ms). Son côté Windows n'était pas branché (`initBaseboard` réservé à Linux, un `read()` sur un
+  HANDLE) : il ouvre maintenant le port COM par `serialPort.c`, comme les autres cartes (115200 8N1, VMIN 0,
+  VTIME 1). À essayer sur une vraie carte ou la paire COM avec le faux boîtier.
+- Page Contrôles : une touche du pavé numérique capturée s'écrit `KEY_KP_PLUS`, plus `KEY_Keypad +` (le `+`
+  sépare les entrées), et s'affiche sous le nom de SDL ; le `controls.ini` généré prend les mêmes noms.
+- `DISPLAY_INDEX` et `SCALING_FILTER` dans la page Affichage : demande 146.
+
+### Molette de la souris dans ImGui (demande 144)
+- Déjà prise en charge : le backend SDL3 d'ImGui reçoit `SDL_EVENT_MOUSE_WHEEL` dans le lanceur et en jeu
+  (`guiOverlayProcessEvent`), et rien ne la bloque (pas de `NoScrollWithMouse`). Essayée avec des crans envoyés
+  par `SendInput` sous le curseur : l'onglet Contrôles du lanceur, et en jeu sur Hummer l'onglet Contrôles et la
+  page « Lier » du clavier défilent. Elle ne fait rien hors d'une zone qui défile (boutons du bas, ligne du haut de
+  la page des liaisons) ni en mode agent (souris ignorée).
+
+### Retour d'un testeur d'OutRun 2 (demande 143)
+- Pédales réglées, retour de force émulé identique à TeknoParrot pour l'herbe, le gravier, les chocs et les frôlements,
+  mais aucun rappel : le volant est mou. Lampes : en jeu, en vue 4, le carré rouge et le carré jaune allumés, Start
+  éteint en attract ; l'OUTPUT TEST du menu de test allume avec « Driver lamp L » la lampe qu'il a prise pour View 3,
+  et avec « Driver lamp R » celle de Start. Cocher « Sauter les contrôles au prochain lancement » : plus de retour de
+  force, et les réglages du menu de test (difficulté, type de borne, 15 stages) remis à zéro.
+- « Sauter les contrôles » (`SKIP_OUTRUN_CABINET_CHECK`, code d'upstream) : avec la carte servo émulée, le contrôle de
+  l'actionneur (`0x08105d88`) est déjà remplacé par `return 1` ; la case n'ajoutait que celui du volant
+  (`0x08103eaa`), fonction que le mode émulé corrige d'un octet (`0x0810401b`) : elle fait partie du démarrage de la
+  carte, et la sauter laisse le volant sans retour de force. L'option est maintenant ignorée avec la carte émulée
+  (ligne de journal), son aide et le commentaire du `linuxloader.ini` neuf disent qu'elle sert à une borne sans
+  carte servo. La remise à zéro des réglages n'est pas expliquée sans le jeu (pas de copie d'OutRun 2 sur ce PC) :
+  à confirmer chez le testeur qu'elle disparaît avec l'option.
+- Rappel : le modèle de la carte suit 8B (force), 87 (centre) et 88 (marche/arrêt), vus en course en mode agent ;
+  l'effet `SDL_HAPTIC_SPRING` n'est créé que si le périphérique le déclare, sans repli. Demandé au testeur : les
+  lignes « FFB: » de son journal (« Wheel mode (constant=… spring=…) », « Cannot create/update effect ») et le
+  périphérique qui reçoit les effets.
+- Lampes : les noms de la liste des sorties viennent de la lecture du jeu (demande 118) ; l'OUTPUT TEST fait foi.
+  Demandé au testeur : pour chaque lampe de l'OUTPUT TEST, le `lampN` qui passe à 1 dans Tab > Sorties et réseau.
+- MSVC compile ; pas d'essai en jeu.
+
+### Release 3.0.13 du 30/10, -2 (demande 142)
+- `release.py` n'existe plus (le dossier de travail de sa session a été vidé) : procédure refaite à la main, telle que
+  décrite aux demandes 110 et 129. Arbre propre, HEAD `8292427` (= origin) ; `version.h` mis le temps du build à
+  3.0.13 avec `#define RELEASE_SUFFIX "-2"` (une release du jour déjà dans `emulateurs/releases`), puis remis par
+  `git checkout` ; build MinGW de zéro (MSYS2 `C:\msys64\mingw32`, Ninja, Release) dans un dossier neuf, sans
+  avertissement dans les fichiers changés depuis la release du matin.
+- `emulateurs/releases/linuxloader-v3.0.13-ffbedition-20261030-2-njz3-win32.zip`, 18,4 Mo ; SHA-256 du zip
+  `443274ba2aa213f179667ca1a7e26b85d04b34c212505f342ee9b5fa275386aa`, de `linuxloader.exe`
+  `7a30f095976c1b80565f6e2056132e7437f0e44bf2214adf8c4213be9724bcae` ; `ll-deps` repris tel quel de la release du
+  matin (le build ne le produit pas) ; `lang/` du build (`fr.po` à 278 textes, en LF). Contenu en plus de la release du
+  matin : boutons numérotés à partir de 1 (140), commentaires et valeurs par défaut du `linuxloader.ini` neuf et nom du
+  fichier de réglages quand il n'y en a aucun (141).
+- Vérifié depuis le zip extrait dans un dossier vierge : `--version` → « Build: linuxloader-v3.0.13-ffbedition-
+  20261030-2-njz3 FFB Edition » ; `--create config` → 93 lignes « # Default: » ; `--list-games` → 91 jeux ; OutRun 2 en
+  mode agent caché avec cet exe : 60 FPS, pièce, menu du nombre de pilotes, retour de force (centrage). Les autres jeux
+  ne sont pas relancés ici. Image borne prévenue (chemin, empreintes, nouveautés, focus de la demande 136 à regarder).
+
+### Commentaires et valeurs par défaut du linuxloader.ini neuf (demande 141)
+- Coût : nul à l'exécution (fichier lu une fois, lignes `#` et `;` sautées par `iniParser.c` ; 16,6 Ko au lieu de
+  14,4) ; `iniUpdate` garde les commentaires. Le coût est la maintenance, d'où la valeur par défaut tirée du code.
+- `createDefaultIni` (`configIni.c`) écrit d'abord en mémoire (`iniOut`, à la place des `fprintf`), puis
+  `writeWithDefaults` met « # Default: valeur » au-dessus de chaque ligne `CLE = valeur` : la valeur écrite par le
+  générateur, celle de `setDefaultValues` quand elle en vient ; « (empty) » pour une valeur vide ou `""`. Le
+  commentaire reste quand la valeur change. Les lignes en commentaire (`#ANALOGUE_1 = …` d'EVDEV) n'en ont pas.
+- Les réglages qui partageaient un commentaire en ont chacun un : `CROP_BARREL`, `BARREL_CENTER`, `BARREL_RADIUS`,
+  `ID_IP_SEAT_1` et `_2`, `OR2_IPADDRESS` et `OR2_NETMASK`, `IP_CAB1` à `IP_CAB4`, `2SPICY_IP_CAB1` et `_2`.
+- Seulement quand le fichier n'existe pas (consigne du propriétaire) : `--create config`, et `settingsUpdate`
+  (`guiCommon.cpp`), qui crée le fichier par défaut avant d'y écrire, pour « Sauvegarder », « Sauvegarder pour ce
+  jeu », la case OUTPUTS_NETWORK et la case des boutons. `controls.ini` garde `iniUpdate` seul. Les fichiers
+  existants, ceux des bornes et du dossier d'écriture compris, ne changent pas.
+- Défaut trouvé en essayant : sous Windows, sans `linuxloader.ini` ni dans le dossier de lancement ni dans celui du
+  jeu, `readConfig` laissait `filePath` non initialisé (le repli `lindbergh.ini` n'existe que sous Linux) :
+  `getConfigFilePath` rendait des octets de pile, et la fenêtre de réglages écrivait un fichier à ce nom
+  (« ÐÞÿ ») dans le dossier du jeu. `filePath` part vide : les valeurs par défaut sont lues, et la fenêtre écrit
+  `linuxloader.ini` dans le dossier courant du jeu, celui que `readConfig` lit ensuite.
+- Vérifié (MSVC) : `--create config` donne les mêmes 93 réglages et valeurs qu'avant, chacun avec un commentaire
+  et sa ligne « # Default: », en CRLF. OutRun 2 en mode agent, sans aucun `linuxloader.ini` : `menu outputs on`
+  crée le fichier commenté, identique au fichier neuf sauf `OUTPUTS_NETWORK = true`. MinGW non compilé ici.
+- Incident d'essai, réparé : les premiers essais ont écrit `OUTPUTS_NETWORK` dans `build-msvc/Release/linuxloader.ini`
+  et dans un vieux `linuxloader.ini` d'essai de `games/outrun2spdx/disk0/Jennifer` (lus faute de fichier au lieu
+  donné) ; les deux remis à `true` et `false`, leurs valeurs d'avant d'après la taille du fichier (la première) et
+  par déduction (la seconde, un fichier d'essai).
+
+### Boutons numérotés à partir de 1 (demande 140)
+- Demande du propriétaire relayée par la session « Windows loader Berstett », faite dans windowsloader (`menu.cpp`,
+  `g_buttonsFromOne`, non commitée) : même nom, même défaut, pour qu'un réglage serve aux deux loaders. SDL compte les
+  boutons à partir de 0 : le premier bouton de vJoy, `JOY0_BUTTON_0`, s'affichait « Bouton 0 », alors que joy.cpl,
+  vJoy Feeder et le BFF disent « Bouton 1 ».
+- `[Input] BUTTONS_FROM_ONE` (`buttonsFromOne`, `config.c`), vrai par défaut, documenté dans le `linuxloader.ini`
+  neuf (`configIni.c`) et écrit par « Sauvegarder ». `describe` (`guiControls.cpp`) affiche « Bouton %d » avec le
+  numéro + 1 ; `controls.ini`, la capture, la lecture et les infobulles (chaîne brute) gardent les numéros de SDL.
+  Chapeaux et axes inchangés. Aucun fichier à migrer.
+- Case « Numéroter les boutons à partir de 1 (comme Windows et vJoy) » sous la liste des périphériques, en jeu et
+  dans le picker : écrite aussitôt dans le fichier de réglages lu (`iniUpdate`, comme OUTPUTS_NETWORK), message
+  « [Input] BUTTONS_FROM_ONE = …, enregistré dans … » ; infobulle sur les numéros de `controls.ini`.
+  `drawControlsTab` reçoit le fichier de réglages. `fr.po` : 278 textes, `msgfmt --check` sans erreur.
+- Vérifié : MSVC compile, sans nouvel avertissement ; `--create config` écrit `BUTTONS_FROM_ONE = true` et son
+  commentaire. Page pas vue à l'écran (le mode agent n'ouvre pas les réglages) ; MinGW non compilé ici.
+
+### Release 3.0.13 du 30/10 (demande 137)
+- Les demandes 133 à 136 commitées et poussées le 29/10 (`26d2ac8`, `b4e656e`, `c9666a4`, notes `43ea464`) ; le guide
+  des contrôles (`9186e63`, documentation seulement) l'a été après la release.
+- `emulateurs/releases/linuxloader-v3.0.13-ffbedition-20261030-njz3-win32.zip` (30/10, 09:44), 17,5 Mo, build MinGW ;
+  SHA-256 du zip `d895d87363320db0846e15f458cdcf5efdde4851e7a305e2def1477f67bc54c8`, de `linuxloader.exe`
+  `f1f1d12858753332508d8b3e68a3d1bad6ea8a122e28ebe027bf1f8e3ffb9bae` ; `ll-deps` identique à la 3.0.13 du 28/10
+  (16 fichiers) ; `lang/` avec `fr.po`. Contenu : tout ce que portait la 3.0.13 du 28/10, plus les langues en `.po`,
+  les colonnes FFB et LINK, les correctifs de Nirin (demandes 128 à 132), « Ajouter » et « Défaut », « Ce que reçoit
+  le jeu », OUTPUTS_NETWORK à chaud et le premier plan de la fenêtre du jeu (133 à 136).
+- Vérifié le 30/10 depuis le zip extrait : `--version` → « Build: linuxloader-v3.0.13-ffbedition-20261030-njz3 FFB
+  Edition » ; l'exe contient les textes des demandes 133 à 136 (il a donc été compilé avec MinGW, que ces demandes
+  n'avaient pas encore vu). Pas lancée sur un jeu ici ; Image borne prévenue.
+
+### Sorties réseau à chaud (demande 135)
+- Demande du propriétaire relayée par la session « Windowsloader sur Orion » : comme windowsloader (`a1d80fd`,
+  `outputs.cpp` et `page_outputs`).
+- `netOutputs.c` : le serveur n'était lancé qu'au démarrage du jeu (`netOutputsInit`) et ne gardait les valeurs que
+  pendant qu'il tournait. Maintenant : le verrou est créé une fois à l'initialisation, `netOutputsEnable(on)` démarre
+  le serveur (ports relus dans les réglages, que la fenêtre a pu changer ; erreur de `bind` gardée, port pris reconnu
+  par WSAEADDRINUSE / EADDRINUSE) ou l'arrête de façon synchrone (`mame_stop = 1` en dernier : `running` passe à faux
+  sous le verrou avec `stopping`, plus rien n'est mis en file après ; le thread l'envoie puis finit ; clients et port
+  fermés). Les lampes et le dernier octet de la carte moteur sont gardés serveur coupé : la liste des sorties les
+  montre, et un client qui se connecte après une activation les reçoit après `mame_start`. Le thread compte les
+  clients ; `netOutputsGetStatus` donne l'état. WSAStartup une fois, WSACleanup à la sortie ; le verrou n'est pas
+  détruit (un fil du jeu peut encore écrire une sortie pendant la sortie du programme).
+- Onglet « Sorties et réseau », en jeu : « Envoyer les sorties réseau (OUTPUTS_NETWORK) » en haut, cochée tant que
+  le serveur écoute (décochée si le port n'a pas pu s'ouvrir) ; au clic, `switchOutputs` : serveur démarré ou arrêté,
+  `[Outputs] OUTPUTS_NETWORK` écrit aussitôt dans le fichier de réglages lu (avec `--write-dir`, sa copie dans le
+  dossier d'écriture, comme « Enregistrer ») et le message « [Outputs] OUTPUTS_NETWORK = …, enregistré dans … ».
+  Sous la case, l'état : actif (port TCP, clients connectés, annonce UDP), port déjà pris par un autre programme, port
+  pas ouvert (erreur N), ou coupé (« Les valeurs ci-dessous sont celles que le jeu donne. », qui remplace la note
+  renvoyant au prochain lancement). Dans le picker, la case ne fait que changer le réglage, enregistré par
+  « Enregistrer ». Pas de trames d'ouverture de la carte servo à renvoyer comme windowsloader : linuxloader envoie
+  les octets tels que le jeu les écrit, et le dernier à la connexion.
+- Mode agent : `menu outputs on|off` fait ce que fait la case (`guiOutputsSwitch`, Windows) et répond `ok MESSAGE`
+  ou `err MESSAGE` (l'état et où le choix est enregistré) ; sous Linux, `err`.
+- Vérifié (MSVC, Hummer Extreme en mode agent, `-c` vers un `linuxloader.ini` d'essai et `--write-dir`, récepteur
+  UDP sur 8001 et client TCP sur 8000), 14 points : activation → `ok`, annonce « mame_start = hummer-exttcp =
+  8000 », `mame_start` puis les lampes à la connexion, « 1 client(s) » dans l'état ; arrêt → `ok`, `RawDrive`
+  puis `mame_stop = 1` en dernier et connexion fermée, port fermé ; réactivation → port rouvert, `mame_start` ;
+  port tenu par un autre programme → `err … déjà pris…`, puis `ok` une fois libéré ; argument faux → `err`. Le
+  fichier lu (la copie du dossier d'écriture) suit chaque choix, l'original n'est pas touché. La case elle-même
+  n'est pas vue à l'écran ; MinGW compilé ensuite par la release du 30/10. Commité en `b4e656e`, poussé.
+
+### Le focus de la fenêtre du jeu au lancement (demande 136)
+- Windows ne donne le premier plan qu'au programme dont vient la dernière entrée, ou à celui qu'il a lancé : le jeu est
+  lancé par le superviseur (`segabootSupervise`, qui enchaîne jeu et menu de test), lui-même lancé par le frontend ou par
+  le picker, qui cache sa fenêtre aussitôt. Sa fenêtre pouvait donc s'ouvrir sans le clavier, et Échap (ExitGame) ne
+  lui arrivait pas. Le picker reprenait déjà le premier plan pour lui-même à la fin du jeu (demande 31) ; le jeu, rien.
+- `startSDL` (`sdlCalls.c`, Windows, hors mode agent caché) : pendant la seconde de fond noir qui suit `SDL_ShowWindow`,
+  à chaque image où la fenêtre n'est pas au premier plan, elle le prend (`AttachThreadInput` sur le fil de la fenêtre
+  au premier plan, `BringWindowToTop`, `SetForegroundWindow`, `SetFocus`, comme le picker). Une ligne de journal quand
+  il a fallu le prendre : « Game window: in the foreground, taken N time(s) », ou l'avertissement « Windows refused it
+  the foreground » s'il n'a pas pu. Chaque programme (jeu, menu de test) passe par là.
+- Le picker (`launchGame`) et le superviseur appellent `AllowSetForegroundWindow(ASFW_ANY)` avant de lancer le
+  programme suivant : ayant le premier plan (le picker au clic, le superviseur lancé par le frontend), ils en passent
+  le droit au jeu, la voie prévue par Windows ; la prise forcée reste pour le cas où il est perdu en route.
+- Vérifié (MSVC, Hummer Extreme lancé depuis un processus qui n'est pas au premier plan, avec une console) : la
+  fenêtre du jeu a le premier plan dès qu'elle paraît et le garde, avant comme après la correction (bureau inactif :
+  Windows ne verrouille pas le premier plan). Le verrou qu'une touche récente pose dans un frontend ne se reproduit
+  pas ici sans simuler d'entrée : à vérifier sur la borne, la ligne de journal dira si la prise a servi. Commité en `c9666a4`, poussé, dans la release du 30/10.
+
+### Boutons « Ajouter » et « Défaut », « Ce que reçoit le jeu » (demandes 133 et 134)
+- Demandes du propriétaire relayées par les sessions « Refactor BFF (Orion) » et « Windowsloader sur Orion » : faire
+  comme windowsloader (`src/hook/menu.cpp`, `binding_row` et `page_controls`).
+- Page de liaison d'un périphérique (`guiControls.cpp`), quatre boutons par ligne : « Lier » et « Délier » inchangés ;
+  « Ajouter », même capture que « Lier », mais l'entrée rejoint celles du périphérique pour l'action (une seule fois,
+  sans tenir compte de la casse), grisé quand le périphérique n'a rien sur la ligne ; « Défaut » remet les entrées du
+  périphérique pour cette action telles qu'un `controls.ini` neuf les a, celles des autres périphériques gardées,
+  grisé quand ce sont déjà elles (la liste des entrées du périphérique est comparée, pas la ligne), avec l'infobulle
+  « Par défaut : … ». « Réinitialiser... » fait de même pour toutes les actions du périphérique. Les valeurs par défaut
+  sont lues une fois (fichier temporaire écrit par `createDefaultControlsIni`, comme avant) au lieu de l'être à chaque
+  réinitialisation. Comme « Lier », les changements sont écrits dans `controls.ini` à « Fermer » (windowsloader écrit
+  à chaque changement).
+- « Ce que reçoit le jeu » (page Contrôles, après « Périphériques », en jeu seulement) : `sdlInputGameInputs`
+  (`sdlInput.c`) énumère les entrées que lit le jeu (`gJvsMap`, dans l'ordre de la table des actions, système puis
+  joueurs 1 et 2, sans ExitGame) avec la valeur qu'il lit (`sdlInputAgentGet`, celle de `get` en mode agent) : après
+  liaisons, zones mortes et inversions, ou telle que l'agent la tient. Interrupteur : « appuyé » ou « - » ; voie
+  analogique : barre remplie de valeur / `analogueMax` (8 ou 10 bits selon la carte), la valeur écrite dessus ;
+  monnayeur : nombre de pièces. Les joueurs sont nommés quand le jeu lit le joueur 2. Rien à modifier : c'est un
+  contrôle de bout en bout, du périphérique à ce que lit le jeu.
+- Textes : « Add », « Default », « Default: %s », « What the game gets », « pressed » ; `update-translations.sh`
+  relancé (xgettext de Git for Windows) et `fr.po` complété : 271 textes, `msgfmt --check` sans erreur (msgmerge
+  proposait en approximatif « Quand le jeu s'arrête » pour « What the game gets », remplacé).
+- Vérifié : MSVC compile, sans avertissement sur ces fichiers ; `lang/` copié à côté de l'exe. Pas d'essai à l'écran
+  (le mode agent n'ouvre pas les réglages), MinGW non compilé ici (pas de chaîne MinGW sur ce PC), mais la release du 30/10 l'a été. Commité en `26d2ac8`,
+  poussé.
+
+### Nirin, murs « transparents » (demande 132, en pause)
+- Copie de racecab1 dans `games/nirin` (1,65 Go). Trous reproduits en mode agent (RTX 3050, comme Racecab1 qui est
+  aussi NVIDIA) : quelques images par tour, des polygones noirs à bords nets sur la route et les murs près de la moto.
+  Les captures d'Image borne sur Racecab1 (3.0.13) en ont autant : le défaut n'est pas propre à ce PC.
+- Corrigé au passage (vrais défauts, sans effet visible sur les trous) :
+  - `gluProject` et `gluUnProject` (`glxBridge.c`) étaient des bouchons qui rendaient 0 : calculs de GLU (vérifiés contre
+    `glu32` de Windows, écart relatif 2e-12). Nirin s'en sert pour la matrice du phare (`GetHeadLightMatrix`), les
+    traînées des feux arrière et la carte (le trajet du rival en pointillés y apparaît maintenant).
+  - Shaders du groupe Dead Heat : les variables locales déclarées sans valeur valent 0, comme les laissait le
+    compilateur NVIDIA de l'époque (`map_3rd_pass.frag` additionne dans un `vec4 ret` non initialisé).
+  - `GL_CLAMP` des `glTexParameter*` traité en `GL_CLAMP_TO_EDGE`, comme le pilote Linux de NVIDIA (projections du
+    phare, des néons et des ombres de Nirin).
+  - `pthread_setaffinity_np` réel (`SetThreadAffinityMask`) : Nirin met rendu, séquence et cache de fichiers sur le
+    CPU 0. Sans effet sur les trous.
+- Mesures (mode agent, une image sur 150, part de noir dans le bas de l'image) : ce n'est ni un shader de matériau
+  (peints en rouge : les trous restent noirs), ni les autres shaders du système de matériaux (en vert : idem), ni
+  `map_2nd_pass` (en bleu : n'écrit jamais dans l'image), ni les passes et composites d'ombres et de phare, ni les
+  ombres sous les véhicules (`clShadowManager::flipScreen` coupé), ni la copie de profondeur (forcée au loin), ni un
+  mélange de FBO (journal des FBO : scène 1 ↔ profondeur 4 ↔ lumière 18, scène 2 ↔ 5 ↔ 17, appariements justes). Dans
+  les trous, la profondeur de la scène contient la route mais sa couleur est noire.
+- Écarté après deux longues courses (20 images chacune, une toutes les 300) : couper le test de champ ne supprime pas
+  les trous (images à plus de 0,4 de noir : 6 sans, 2 avec, médianes inversées ; trous visibles dans les deux).
+- Premier essai, trompeur (une seule course) : tous les tests de champ (`checkFrustum` de clDrawMeshNorm, clDrawMeshAnim,
+  clDrawNode, clDrawNodeAnim, clDrawPrimitives) forcés à « visible » : médiane de noir 0,02 au lieu de 0,07 à 0,18,
+  mais il en reste. Piste suivante : ce qui fausse ces tests ici (plans du champ de `clMMVIEW::setFrustum`, `tanf`,
+  précision x87 de Windows, ou une course entre threads sur la caméra).
+- Aussi écartés : la pile x87 (vérifiée à chaque fin d'image : 0 image avec une pile non vide sur 4 800, mot de
+  contrôle 0x037F comme sous Linux ; et chaque fonction de libm importée a son type de retour juste dans les ponts) ;
+  l'affinité des threads (les threads créés héritent maintenant de celle de leur créateur, comme sous Linux :
+  `pthreadCreate` les crée suspendus et les place) : les trous restent (médiane 0,05). Le test de champ est entièrement
+  du code du jeu (plans de `clMMVIEW::setFrustum` depuis le fov, l'aspect `setViewSize`, near et far de `setClip`).
+  La profondeur vue dans les trous peut venir de la passe de lumière (FBO 17/18), qui partage la profondeur de la
+  scène (tex 4/5) : la passe principale n'aurait pas dessiné la route là.
+- Le 28/10 vers 16:10, le pilote graphique a été réinitialisé (LiveKernelEvent 141) pendant un essai avec un relevé
+  `glGet*` à chaque tracé, en même temps que les essais de la session Hikaru : depuis, un essai GPU à la fois, quand
+  aucune autre session ne s'en sert, sans relevé par tracé.
+- Mis en pause à la demande de l'utilisateur ; les interrupteurs de débogage (`LL_NIRIN_EXP`, `LL_NIRIN_FBOLOG`,
+  `LL_NIRIN_NOCULL`, `LL_NIRIN_NOSHADOWFLIP`, la vérification x87) sont retirés, les corrections gardées. Pistes non
+  essayées : les passes d'après-traitement (`post_effect`, `glow`, traînées et dérapages), qui pourraient peindre du noir
+  sur la scène ; comparer avec TeknoParrot sur la borne. `games/nirin` gardé pour la reprise.
+
+### Les langues de l'interface en fichiers .po (demande 131)
+- La question « support multilingue, toute l'interface en anglais » : le sélecteur et Tab étaient déjà écrits en anglais
+  (les textes du code), le français venait d'une table de 273 paires dans `guiCommon.cpp`. Les fichiers .po remplacent
+  la table :
+  - `lang/<code>.po` à côté de l'exe, format gettext : msgid le texte anglais, msgstr sa traduction ; lu au démarrage
+    par un petit lecteur (`loadPo`) : suites de lignes, échappements, entrées « fuzzy » ignorées comme gettext, contextes
+    et pluriels sautés (l'interface n'en a pas), texte vide = anglais. L'en-tête `X-Language-Name` donne le nom de la
+    liste (« Français »), sinon le code. Les catalogues restent en mémoire jusqu'à la fin (tr() rend des pointeurs).
+  - `[Launcher] LANGUAGE` : `auto` (langue de l'interface Windows, `GetUserDefaultUILanguage` → `fr_FR` puis `fr`),
+    `en`, ou le nom d'un .po (`pt_BR` retombe sur `pt.po`) ; `language[16]` au lieu de 8. La liste Langue (Tab >
+    Catalogue) : Automatique, English, puis les .po trouvés ; une ligne dit où sont les traductions.
+  - Extraction : `xgettext --keyword=tr --keyword=N_` sur `src/loader/gui/*.cpp` et `config/gameOptions.c`. Les textes
+    traduits plus tard (tables des options de jeu, des actions des contrôles, des lampes, des cartes, la liste des jeux
+    de la résolution interne) sont marqués `N_("...")` (macro vide, convention gettext) pour qu'xgettext les trouve.
+    Deux textes avec « % de » portent `// xgettext:no-c-format` (« % o » ressemble à un format printf, msgmerge les
+    marquait fuzzy). `scripts/i18n/update-translations.sh` : xgettext, msgmerge, `msgattrib --no-obsolete`, statistiques.
+  - `lang/fr.po` construit depuis la table : 11 textes n'existaient plus dans le code (ancienne page des contrôles :
+    « Ajouter une entrée », « Zone morte %d »...), retirés ; « Test », « Service », « Boost » ajoutés (identiques).
+    266 textes traduits, `msgfmt --check` sans erreur.
+  - Au passage : « État », « Résolution native » et les lignes retour de force / link collaient « %s : %s » en dur,
+    donc « Status : Working » en anglais ; devenu le texte traduisible « %s: %s » (« %s : %s » en français).
+  - `lang/README.md` pour les traducteurs ; CMake copie `lang/` à côté de l'exe (POST_BUILD) ; `release.py` met `lang/`
+    dans le zip. La police (Segoe UI) couvre latin, grec, cyrillique, pas le chinois/japonais/coréen.
+- Vérifié (MinGW, sélecteur sans jeu, capture de la fenêtre) : `auto` → français (Windows français), `en` → anglais
+  (« Status: Working », « Force feedback: Yes »), et un `xx.po` de test avec `LANGUAGE = xx_YY` : repli sur `xx`,
+  guillemet échappé et texte sur deux lignes lus, entrée fuzzy, texte vide et entrée obsolète restés en anglais. Le
+  lecteur seul, compilé à part sur un .po d'essai : en-tête fuzzy lu quand même, pluriel et contexte sautés sans avaler
+  l'entrée suivante, échappements `\t \" \\`, fins de ligne CRLF ; `fr.po` : 266 textes. MSVC compile. La liste
+  Langue elle-même n'a pas été vue à l'écran : les clics simulés n'atteignent pas ImGui sans le vrai pointeur (posés
+  par PostMessage, Windows envoie aussitôt WM_MOUSELEAVE).
+
+### Retour de force et link dans la liste des jeux et le sélecteur (demande 130)
+- `gameData.c` dit ce que le loader fait pour chaque jeu, pour la liste, le sélecteur et l'onglet Options du jeu :
+  - `gameDataHasFfb` : la carte servo (émulée par `driveBoard.c` ou la carte d'Initial D 4 et 5, hors serveurs : la
+    règle que l'onglet Options du jeu avait, devenue `gameDataHasServoBoard`), la Kickback des jeux Namco (Dead Heat,
+    Maximum Heat 3D, Dead Heat Riders, Maximum Tune 3 et 3DX+ ; pas Nirin, une moto), les sorties moteur des Gaelco ;
+  - `gameDataHasLink` : les jeux que `[Network]` relie : Initial D 4 Export (Rev B, C, D) et Initial D 5 Export 2.0
+    (`ID_IP_SEAT_1/2`), OutRun 2 (`OR2_IPADDRESS`, pas le programme de test), Harley, les quatre Hummer et R-Tuned
+    (`IP_CAB1` à `4`), 2Spicy (`2SPICY_IP_CAB1/2`), Race TV (`SRTV_IPADDRESS`). VF5 (réseau d'upstream sous Linux) n'y
+    est pas.
+  - Harley a le link mais pas le retour de force : sa carte servo n'est pas émulée par défaut.
+- `--list-games` : colonnes FFB et LINK (« yes » ou « - ») avant le nom ; en CSV `ffb` et `link` (« yes » ou « no ») ; la
+  fin du tableau dit ce qu'elles veulent dire. `--help` mis à jour.
+- Sélecteur (et onglet Options du jeu, par la même description) : deux lignes « Retour de force : Oui/Non » et « Link
+  entre bornes : Oui/Non » sous les cartes. Vu à l'écran (MSVC) pour OutRun 2 : « Retour de force : Oui », « Link entre
+  bornes : Oui ».
+
+### Release 3.0.13 du 28/10 (demande 129)
+- Poussé jusqu'à `e961a3e` (la fusion avec upstream et `--seed-dir` l'avaient été par la session `--seed-dir`, en
+  `55e3be6`).
+- Faite par `release.py`, passé en 3.0.13 (la version d'upstream depuis la fusion), MinGW recompilé de zéro depuis
+  `e961a3e` exactement : tout ce que portait la 3.0.12 du 28/10, plus la fusion avec upstream 3.0.13 (VF5, alignement
+  de pile, GSEvo, pbuffers en FBO, libsegaapi complète, shaders Race TV et Initial D) et le correctif d'OutRun qui va
+  avec, `--seed-dir` / `[Paths] SEED_DIR` (amorçage du dossier d'écriture), `--list-games`.
+- `emulateurs/releases/linuxloader-v3.0.13-ffbedition-20261028-njz3-win32.zip`, 18,3 Mo ; SHA-256 du zip
+  `4bd295b8f27b978889c914b34e600e1b5891d4aca54bbbd557565a435a5f5166`, de `linuxloader.exe`
+  `f631c9e2f863cd0bfeda69a645955d56a9fc6fd9ea351df5a75f5f5a17702906` ; `ll-deps` identique à la 3.0.12.
+- Testée depuis le zip extrait dans un dossier vierge : `--version` → « Build: linuxloader-v3.0.13-ffbedition-20261028-njz3
+  FFB Edition » ; `--help` montre `--list-games` et `--seed-dir` ; `--list-games` liste les 91 jeux ; `--create
+  controls` écrit les pédales du BFF ; OutRun 2 en mode agent caché avec cet exe jusqu'en course (retour de force en
+  virage). Les autres jeux ne sont pas relancés depuis la fusion avec upstream (pas de copie locale) : à essayer sur les
+  bornes. Pas installée (Image borne prévenue).
+
+### Liste des jeux supportés, `--list-games` (demande 128)
+- `linuxloader --list-games` : un tableau, un jeu par ligne, colonnes NOM COURT (le nom de rom, celui du dossier
+  d'écriture et de `[Game.<nom court>]`), VERSION (le numéro DVP, ou la version Namco : `US DRIVE`, `NRN100`...),
+  EXÉCUTABLE (le fichier que le dossier du jeu contient, celui du mode test pour une entrée de test : `JenTest`,
+  `hod4testM.elf`...), CRC32, NOM. `--list-games csv` : la même chose en CSV (`short_name,version,executable,crc32,name`),
+  pour les scripts.
+- Le CRC32 est celui du fichier entier de l'exécutable d'un dump propre : la liste `cleanElfCRC32` de `mainShared.c`
+  n'avait le DVP et le nom du fichier qu'en commentaire ; elle est devenue une table (`cleanElfs` : CRC, DVP,
+  exécutable, note), dont l'avertissement « not Clean » se sert comme avant. Plusieurs CRC quand le jeu en a eu
+  plusieurs (VF5 Final Showdown Rev B), « - » quand aucun n'est connu (Namco, Gaelco, segaboot, ID4 Rev Z...).
+- Indicatif seulement, à la demande du propriétaire : le loader reconnaît un jeu par un CRC partiel de son code
+  chargé (0x4000 octets), pas par celui du fichier ; un exécutable patché (TeknoParrot) n'est pas refusé, il reçoit
+  seulement l'avertissement. Vérifié : OutRun (ELF des bornes) démarre comme avant, un avertissement.
+- L'exécutable de chaque jeu : table `gameElfs` (entrée de `gameData.c` → fichier), tirée des commentaires de la liste
+  propre (le fichier de test pour les entrées `_TEST`), complétée pour les jeux qui n'y sont pas, d'après `BILAN.md` :
+  `a.elf` (Dead Heat, Maximum Heat 3D, Dead Heat Riders), `exec/a.elf` (Nirin), `main` (Maximum Tune 3 et 3DX+), `car`
+  (Gaelco Tuning), `gameport` (Ring Riders, Tokyo Cop), et `id4_serverbox.elf` / `id5_serverbox.elf` pour les serveurs.
+  `gameData.c` gagne seulement deux accesseurs (`gameDataCount`, `gameDataAt`), pour garder ses lignes comme upstream.
+- MinGW et MSVC ; `--help` mentionne l'option.
+
+### Dossier de modèles du dossier d'écriture (demande 127)
+- Demande du propriétaire relayée par la session « Image borne (Berstett) ». Avec `--write-dir`, un fichier du jeu
+  était recopié dans `WRITE_DIR\<jeu>` depuis le dossier du jeu à sa première ouverture en écriture. Mais le dossier
+  du jeu est commun au solo et au link : les NVRAM propres à une cabine link (LINK ID ou siège réglés au menu de test)
+  ne peuvent pas y vivre. Elles sont gardées en modèles à côté de l'exe, rangées comme le dossier d'écriture
+  (`saves_link_cab1\outrun2-rev-a\eeprom.bin`, `sram.bin`, `rankingdata\…`, `hummer-ext\…`, `id4-exp-rev-d\…`,
+  `id5-exp-20\…`). Jusqu'ici le lanceur link les recopiait par xcopy ; le propriétaire veut que l'émulateur le fasse,
+  comme les autres, Build-Config posant le modèle de la cabine dans un dossier en place.
+- `--seed-dir PATH` (ou `--seed-dir=PATH`), à défaut `[Paths] SEED_DIR` du même `linuxloader.ini` que `WRITE_DIR`
+  (celui à côté du chargeur, avant la copie dans le dossier d'écriture) ; relatif au dossier du chargeur, comme
+  `WRITE_DIR`, ou chemin complet. Sans dossier d'écriture : un avertissement, et rien d'autre. Dossier introuvable :
+  un avertissement, les fichiers viennent du dossier du jeu comme avant.
+- `writeDirEnterGame`, une fois `WRITE_DIR\<jeu>` fait et avant que le jeu ne lise ou ne liste quoi que ce soit :
+  `<seed>\<jeu>` (le même nom court que `WRITE_DIR\<jeu>`) est recopié récursivement dans `WRITE_DIR\<jeu>` ; un
+  fichier déjà présent n'est jamais remplacé. Une ligne par fichier, « write folder: eeprom.bin seeded from
+  <chemin> », puis « seed folder: N file(s) of <dossier> seeded », ou « no <dossier>, nothing to seed » (journal
+  `info` : `LL_LOG=info` pour les voir). Recopier tout au lancement plutôt qu'à chaque ouverture : les lectures (le jeu
+  lit son eeprom avant de l'écrire) et les listages de dossiers (`rankingdata`) voient le modèle sans autre changement.
+- Aussi : `[Paths] SEED_DIR` (vide) avec son commentaire dans le `linuxloader.ini` généré ; `--write-dir` et
+  `--seed-dir` dans `--help` (Windows). Linux : sans effet, comme `--write-dir`.
+- Essais avec OutRun 2 (`games\outrun2spdx`), mode agent caché, MinGW puis MSVC, `LL_LOG=info` ; modèle :
+  `seed\outrun2-rev-a\eeprom.bin` (celui du jeu, un octet changé) et `rankingdata\seedtest.txt` :
+  - dossier d'écriture vide, `--seed-dir` : les deux fichiers amorcés, le journal donne leur provenance ; l'eeprom du
+    dossier d'écriture est celle du modèle ;
+  - relancé, le modèle changé : 0 fichier amorcé, eeprom et témoin inchangés ;
+  - sans `--seed-dir`, dossier d'écriture vide : aucune ligne d'amorçage, l'eeprom vient du dossier du jeu, comme
+    avant ;
+  - `[Paths] WRITE_DIR` et `SEED_DIR = "saves"` dans le `linuxloader.ini` à côté du chargeur : `saves` résolu dans
+    son dossier, les deux fichiers amorcés.
+- Sur la branche `dev/seed-dir` (worktree `git_linuxloader_seeddir`, partie de `dev/ffbedition` à `baf2d51`, la
+  fusion avec upstream non poussée) ; non poussée, pas encore dans une release.
+
+### Merge avec upstream (demande 126)
+- Upstream : `lindbergh-loader/linuxloader` (le parent du fork njz3), remote `upstream` ajouté. Un seul commit depuis
+  notre base `9aa6e3e` : `4ffa095` du 28/10 (dkeruza-neo), 68 fichiers, +8 784 lignes, changelog 3.0.13 : Virtua
+  Fighter 5 sous Windows et en réseau sous Linux, alignement de la pile (distributions récentes, MinGW), GSEvo rendu à
+  la résolution choisie, pbuffers en FBO sous Windows (`pbufferEmu.c`), émulation complète de libsegaapi (effets),
+  éclairage et flou de Race TV, shader des Initial D, marqueur de Harley, fenêtre de Let's Go Jungle redimensionnable,
+  calibration du pistolet de Primeval Hunt gardée, un paquet Mesa figé (`libs/assets/mesa-kisak-pinned.tar`, 24 Mo).
+- Fusion dans `dev/ffbedition` (`0b3f5a9`), 15 fichiers en conflit :
+  - `glHooks.cpp` : tout le fichier en conflit (nos fins de ligne LF) ; le nôtre gardé, les trois changements
+    d'upstream reportés (`bridgeglCopyTexSubImage2D`, `gsevoBleedAlpha` après les textures compressées) ;
+  - `filesystemBridge` : `readdir_r` (upstream) et notre `readdir64_r` passent par `bridgeReaddir`, qui liste aussi
+    le dossier d'écriture ; le `readdir64_r` d'upstream (lecture Windows directe, entrée remise à zéro en entier)
+    retiré ; `linux_dirent64` : la nôtre, compactée comme celle de glibc i386 (276 octets) ;
+  - `libcBridge.cpp` : `qsort`, `bsearch` et les gestionnaires de signaux du jeu passent par les trampolines
+    d'upstream en MinGW (`force_align_arg_pointer`), par les nôtres (`elfCall`) en MSVC, qui ignore cet attribut ;
+    `setlocale` : le nôtre (la locale du processus reste « C »), jamais NULL désormais, pour les 13 catégories ;
+    nos traductions de `system()` gardées ;
+  - `mathBridge` : notre `div` (MSVC aussi), `difftime`, `ceil`, `floor`, `strto*` ; d'upstream `fabs`, `nextafter`,
+    `trunc` ; son `sincos` (`::sincos`, absent de MSVC) retiré au profit du nôtre ;
+  - `symbolResolver.cpp` : notre façon de nommer `strchr` et consorts (MinGW et MSVC) ;
+  - `glxBridge.c` : les pbuffers d'upstream (`pbufferEmu.c`), notre mémoire NV (jeux Gaelco) gardée ;
+  - `sdlCalls.c` : plus de taille maximale (Let's Go Jungle, Primeval Hunt), bascule plein écran pour tous les jeux
+    (upstream), avec notre taille de fenêtre au rapport d'aspect et notre taille minimale hors écran ;
+  - `libsegaapi.c` : la nouvelle d'upstream, avec notre pause (Tab) et le silence du mode agent (voix maître) ;
+  - `CMakeLists.txt` : nos branches MSVC et MinGW ; en MinGW les drapeaux d'upstream (`-mincoming-stack-boundary=2`,
+    `-mpreferred-stack-boundary=4`, pile de 4 Mo engagée, `iphlpapi`) ; en MSVC `/STACK:4194304,4194304` aussi ;
+  - `filesystemShared.c` : nos ioctl réseau Windows gardés ; macros `LINUX_FD_SET/CLR/ZERO_BIT` remises (upstream
+    ne garde que `ISSET`) ; `TCFLSH` va toujours à la servoboard émulée (upstream ne passe plus que FIONREAD aux
+    ports série) ; `blitStretching.h`, `eepromSettings.c`, `shaderCache.c` (upstream n'écrit plus les shaders
+    patchés) : les deux côtés, ou celui d'upstream.
+- Après la fusion : `hooks` est un `int` (upstream), `driveBoard.c` suit ; l'option de jeu « Rendu avec Zink » de
+  Primeval Hunt retirée avec le réglage (upstream n'en a plus besoin) ; `readTsc` (HOD4) et une somme sur `void *`
+  rendus compilables par MSVC.
+- **Plantage d'OutRun au départ de la course** (MinGW et MSVC), trouvé sous cdb : `call [eax-0x6f6f6f70]` en
+  `0x08105334`. Upstream a remplacé le saut `e9 1f 00 00 00` en `0x08105317` (qui enjambait le contrôle de la vue
+  caméra du retour de force) par un octet `ff` en `0x08105334`, écrit pour l'ELF propre. L'ELF des bornes
+  (TeknoParrot, « not clean ») a déjà ce contrôle remplacé par des NOP de `0x08105317` à `0x0810533a` : l'octet en
+  faisait un appel. Il n'est plus écrit que sur le code d'origine (pas de `0x90` à cette adresse), pour les deux
+  versions d'OutRun (`0x08105334`, `0x081053a0`). À signaler à upstream.
+- Vérifié : MinGW et MSVC compilent ; OutRun (mode agent caché) jusqu'en course, rendu complet, retour de force en
+  virage (forces constantes jusqu'à ±0,25, rappel, amortisseur), démo et menus comme avant ; banc d'essai de la
+  servoboard identique. Le son n'est pas écouté (nouvelle libsegaapi). Les autres jeux ne sont pas relancés (pas de
+  copie locale) : Race TV, Initial D et Hummer sont touchés par les correctifs d'upstream. Non poussé.
+- Prochaine release : 3.0.13 (`release.py`).
+
+### Release du 28/10 (demande 125)
+- Rien de plus à commiter : `origin/dev/ffbedition` était déjà à `8752305` (réponses de la servoboard, pédales).
+- Faite par `release.py`, la première du jour (sans suffixe), MinGW recompilé de zéro depuis `8752305` exactement :
+  tout ce que portait la 20261027, plus les réponses de la servoboard d'après DRIVEBOARD.md, la capture des pédales
+  d'après leur position de repos et les pédales du BFF par défaut (demandes 121 à 124).
+- `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261028-njz3-win32.zip`, 18,3 Mo ; SHA-256 du zip
+  `fde4d0e228850b011cbbf98d6547978d60d745d9afedc54f36271eeb3e6908f8`, de `linuxloader.exe`
+  `f8e79576d526260eaaa5455c73aa309ace49e07a856770a76aabefc0d3c80646` ; `ll-deps` identique à la 20261027.
+- Testée depuis le zip extrait dans un dossier vierge : `--version` → « Build: linuxloader-v3.0.12-ffbedition-20261028-njz3
+  FFB Edition » ; `--create controls` écrit `P1_Gas = GC0_AXIS_RIGHTTRIGGER, JOY0_AXIS_1_NEGATIVE_SIDE` et
+  `P1_Brake = GC0_AXIS_LEFTTRIGGER, JOY0_AXIS_2_NEGATIVE_SIDE` ; OutRun 2 en mode agent caché avec cet exe : la démo,
+  `FF`, `81`, `FC` puis le centrage, 601 forces constantes, comme le build de développement. Pas installée sur les
+  bornes (Image borne prévenue).
+
+### Pédales : les axes analogiques dans le menu de test (demande 124)
+- D'autres utilisateurs disent que leurs pédales ne marchent pas. Vérifié dans INPUT TEST d'OutRun 2 (programme de
+  test, `-t`).
+- Le jeu : par l'agent (valeurs écrites directement), accélérateur et frein vont de `00H` à `FFH`, `7FH` à
+  mi-course ; volant `00H`, `7FH`, `FFH`. Le jeu et la carte JVS émulée lisent donc bien leurs axes. Le mode agent ne
+  lit pas les manettes : il ne dit rien du chemin des vraies pédales.
+- Le chemin des pédales (SDL, `controls.ini`), essayé en lancement normal avec vJoy (un joystick, comme un volant),
+  dans un dossier de travail à part, le `controls.ini` de `build-mingw` intact :
+  - liaisons comme la capture de Tab > Contrôles les écrit (`JOY0_AXIS_n`, sans suffixe) :
+    - pédale au repos en bas de son axe : `00H` au repos, `FFH` enfoncée, juste ;
+    - pédale au repos en haut de son axe : `FFH` au repos, `00H` enfoncée : l'accélérateur à fond sans y toucher ;
+    - pédale au repos au milieu : `7FH` au repos, `00H` enfoncée ;
+    - volant juste ;
+  - liaisons par défaut (pas de `controls.ini`, cas de la release) : volant sur l'axe 0 et frein sur l'axe 2 justes,
+    accélérateur sur l'axe 5 : vJoy n'a que 4 axes, il reste à `00H`. Bien des volants n'ont pas d'axe 5, ou pas
+    l'accélérateur dessus.
+- La cause côté loader : `controlsCaptureEvent` (`guiControls.cpp`) écrit l'axe entier pour une ligne analogique,
+  sans regarder où la pédale reposait au début de la capture (`g_capture.joyAxes`, déjà relevé) ; `_INVERTED`,
+  `_POSITIVE_SIDE` et `_NEGATIVE_SIDE` ne s'obtiennent qu'à la main (guide des contrôles, demande 118).
+- Disposition des bornes, précisée par le propriétaire : le BFF présente l'accélérateur sur Y− et le frein sur Z−,
+  chacun de la mi-course (relâché) à 0 (enfoncé) ; le loader doit en faire une pédale de `00H` à `FFH`.
+- Corrections :
+  - capture (`pedalSuffix`, `guiControls.cpp`) : pour Accélérateur et Frein, le mode vient de la position de repos
+    relevée au clic sur Lier : en bas de l'axe l'axe entier, en haut `_INVERTED`, au milieu `_POSITIVE_SIDE` ou
+    `_NEGATIVE_SIDE` selon le sens où la pédale part ; sur une manette, les gâchettes restent telles quelles ;
+  - barres de la page : la pédale telle que sa liaison la lit (`pedalLevel`), et non plus l'axe brut (une pédale
+    inversée bien liée y restait à 100 %, une gâchette à 50 %) ;
+  - liaisons par défaut d'un joystick (`controlIniGen.c`) : accélérateur `JOY0_AXIS_1_NEGATIVE_SIDE`, frein
+    `JOY0_AXIS_2_NEGATIVE_SIDE` (la disposition du BFF), au lieu des axes 5 et 2 entiers ; un `controls.ini` neuf
+    (`--create controls`) les écrit ;
+  - guide des contrôles, section Pedals, réécrit.
+- Vérifié avec vJoy, lancement normal du programme de test d'OutRun, MinGW (MSVC compilé, pas lancé) :
+  - `controls.ini` neuf, disposition du BFF : `00H` au repos, `7FH` à mi-chemin, `FFH` à fond, pour chaque pédale
+    et les deux ensemble ; volant `00H`, `7FH`, `FFH` ;
+  - capture dans Tab > Contrôles (Lier, puis la pédale vJoy enfoncée et relâchée), pilotée par clics : Y de la
+    mi-course à 0 donne « Axe 1 - (pédale) » (`JOY0_AXIS_1_NEGATIVE_SIDE`), Z « Axe 2 - (pédale) » ; barres vides au
+    repos, pleines enfoncées ; enregistré, INPUT TEST `00H`, `7FH`, `FFH` ;
+  - Rz au repos en haut donne `JOY0_AXIS_3_INVERTED`, Y au repos en bas `JOY0_AXIS_1` ; INPUT TEST `00H`, `7FH`,
+    `FFH` dans les deux cas ;
+  - une liaison changée ne relit son axe qu'au premier mouvement : un accélérateur que l'ancienne liaison tenait
+    enfoncé le reste jusque-là (vu une fois pendant l'essai).
+
+### OutRun 2 avec les nouvelles réponses de la servoboard (demande 123)
+- Copie d'OutRun 2 SP SDX depuis racecab1 (`games/outrun2spdx`, 1,49 Go, sans fichiers TeknoParrot), annoncée.
+- Démarrage, mode agent caché, MinGW : « Initializing the drive board. Please DO NOT touch the steering wheel. »
+  jusqu'à 10 s, la démo à 25 s, pas de « DRIVE BOARD FAULT ». Le jeu (avec les correctifs du loader pour la carte
+  émulée) envoie `FF`, `81 30 7F`, `FC 00 20` sans interroger la carte, 10 s de couples alternés (centrage), puis sa
+  table de paramètres (`9D`/`9E`) ; le modèle en fait 601 forces constantes.
+- Partie : pièce, Start, les menus passent à la fin de leur compte à rebours (l'accélérateur de l'agent ne valide pas
+  les choix, cause non cherchée : il va pourtant de `00H` à `FFH` dans INPUT TEST), course atteinte.
+- Menu de test, DRIVE BOARD TEST : là, le jeu interroge la carte, `FD` pendant 4 s (images 839 à 1083), le temps de
+  la recherche d'index, puis `FA 00 1F`, `83 40 04`, `86 01 02`, `88 00 04` et le centrage, comme le relevé de la
+  borne ; « DRIVE BOARD TEST MENU » ensuite (TEST HANDLE, STOP MOTOR, ROLL RIGHT, ROLL LEFT, MOTOR POWER 80 %).
+- Hummer, R-Tuned et Race TV pas relancés.
+
+### Test du retour de force d'Initial D 5 (demande 122)
+- Copie d'Initial D 5 Export 2.0 depuis racecab1 (`games/id5`, 3,83 Go, déjà sans fichiers TeknoParrot), annoncée à
+  Image borne et à windowsloader, avec l'accord du propriétaire.
+- Le test (« GAME TEST MODE » > FORCE FEEDBACK, `TCL_MENU_FORCE_FEEDBACK_ID5`) affiche « CHECKING » et des points,
+  et appelle à chaque image `cFeedbackSCI::initPolling(temps écoulé)` jusqu'à ce qu'il rende vrai :
+  - `initPolling` avance à l'horloge, comme les relevés de la borne : `FF` à 1 s, `FA 00 10` à 2 s, `FD` jusqu'à 3 s,
+    `81`/`82` à 4 s, `FC` à 5 s, `FD` à 15 s, `80 00 01` à 16 s, le centrage, `F0` à 21 s, puis à 22 s `80 00 00`,
+    `FA 00 1F`, `86`, `85`, et vrai ;
+  - il ne lit les réponses (`_sSCI::recv` : `select` sans attente puis `read` de 4 octets) que pour y chercher un
+    octet de `0xC0` ou plus, un écho de ses commandes : il recommence alors depuis 20 s et rend vrai à 41 s ;
+  - le reste du test n'envoie que `80` et `84` ; `GetRecv_` n'est appelé nulle part.
+  Sans réponse, comme dans linuxloader (port jamais ouvert, trames prises à `_sSCI::send`), le test ne bloque donc
+  pas, contrairement à Initial D Zero sous windowsloader. Les réponses de `driveBoard.c` n'y changeraient rien (`B0`,
+  `90`, aucun octet de `0xC0`) : rien à brancher.
+- Essai en mode agent caché (`-t`, vJoy caché), MinGW puis MSVC : « CHECKING.... » et le menu grisé, la séquence
+  d'init entière envoyée (de `80 00 00` et `FF` jusqu'à `FA 00 1F`, `86`, `85`), le menu actif environ 21 s après
+  l'entrée, curseur sur EXIT. CENTER envoie `80 00 01` et `84 01 00` (couple nul), RIGHT `84 00 68`, LEFT `84 01 18` ;
+  le modèle de la carte en fait −0,095 et +0,095 (+ pousse le volant à gauche), ON affiché à chaque fois.
+- Initial D 4 pas essayé (pas de copie) : même carte `cFeedbackSCI`, son menu de test est une autre classe.
+- La copie locale est repartie à la Corbeille après l'essai.
+
+### Réponses de la servoboard Sega (demande 121)
+- Signalé par la session « Driveboard émulation et force feedback (Berstett) », à la demande du propriétaire :
+  `driveBoard.c` répondait toujours un octet, alors qu'après `FA 00 10` la vraie carte répond 4 octets à chaque
+  trame. C'est ce qui bloquait sur « CHECKING.... » le test du retour de force d'Initial D Zero sous windowsloader,
+  corrigé là-bas aujourd'hui. Le propriétaire : DRIVEBOARD.md (BackForceFeeder, section « Sega servoboard ») est
+  exact, vérifié sur le matériel ; il suffit pour corriger, sans lire les jeux.
+- Écarts trouvés entre l'émulation et le document :
+  - un seul octet en toute circonstance ; `FA` ne choisissait rien (réponse `00`), ni statut long `90`/`B0`, ni
+    position du codeur `94`/`B4` ;
+  - `FF` répondait `00` et laissait la carte « prête » : les `FD` suivants répondaient `00` avant toute recherche
+    d'index ; la vraie carte répond à `FF` dans son état d'avant, puis repasse en statuts courts, non initialisée
+    (`11`, `B0 00 01`, `B4`) ;
+  - `81` (force maximale) répondait `11` comme un reset ;
+  - `FC` répondait `44` la première fois seulement, et le `FD` suivant `00` : la recherche était instantanée ; la vraie
+    dure 4,03 à 4,06 s (cinq relevés : OutRun, Harley, Hummer, R-Tuned, Race TV), `44` ou `B0 00 04` pendant ;
+  - les autres commandes (`82`, `85`, `87`, `88`, `8B`, `9D`, `F0`...) répétaient la réponse précédente ;
+  - `FIONREAD` annonçait 1 octet ; `TCFLSH` écrivait à l'adresse que portait son argument (un entier) ;
+  - le décodage des effets (`forceFeedback.c`) suivait déjà le document : `80` et son mode court de 240 ms, `81`,
+    `83`, `84` centré, `85` fréquence en demi-hertz puis amplitude, `86` (0 gardé comme 1), `87`, `88`, `8B`,
+    `9D`/`9E`, `FB`, `FF` aux valeurs par défaut. Ce sont les corrections que windowsloader vient de faire chez lui.
+- `driveBoard.c` maintenant :
+  - une réponse par commande, dans une file lue par `read` dans la limite de ce que le jeu demande ; `FIONREAD`
+    donne ce qui attend ; `tcflush` (crochet Linux, pont Windows) et l'ioctl `TCFLSH` la vident ;
+  - le mode de réponse de `FA 00 xx`, valable pour la réponse au `FA` lui-même : `1F` un octet (`00` prête, `11`
+    non initialisée, `44` recherche d'index) ; `10` `[90|B0] 00 état somme` (état `01` reset, `04` recherche, `00`
+    prête) ; `14` `[94|B4]` et la position du codeur, au centre `0x2000` ; les adresses `00` à `0F` relisent le
+    dernier `80` à `8F` (valeurs à froid du document), `1D` le dernier `9D` ;
+  - `FF` répond dans l'état d'avant, puis remet la carte à froid ; `FC` lance une recherche de 4,05 s ;
+  - file vide : la dernière réponse à nouveau, entière (le correctif d'OutRun, `select()` toujours prêt) ; au passage
+    en mode long, les statuts courts non lus sont retirés, comme dans windowsloader ;
+  - seules les commandes du premier port (`SERIAL0`) reçoivent une réponse, le seul port lu ; le pilotage de
+    l'analogique du volant par les couples d'avant le `80` est inchangé.
+- Vérification : banc d'essai (`driveBoard.c` seul, horloge des relevés) qui rejoue les commandes des relevés COMDump
+  d'une vraie borne (`BackForceFeeder_master/utils/dump/dumpsrsversrs`) et compare chaque réponse, une réponse par
+  commande dans chaque relevé, à partir du premier `FF` (avant, la carte gardait l'état d'une partie précédente) :
+  - Initial D 4 Export et Initial D 5 (menu de test et partie), Hummer (deux relevés), OutRun (menu de test),
+    Harley (mauvaise init) : toutes les réponses identiques ;
+  - OutRun (partie), R-Tuned (menu de test) : une réponse de la fin de recherche (`44` contre `00`), Race TV : trois
+    (`B4` contre `94`, il interroge toutes les 15 ms) ; la vraie recherche varie de 30 ms d'un relevé à l'autre ;
+  - Harley : l'adresse `00` relue `01 00` en partie, alors que le dernier `80` était `01 01`, sans doute le mode court
+    qui lâche ; non émulé (aucun de nos jeux ne la lit) ;
+  - R-Tuned (partie) : le relevé a perdu trois réponses (3 734 commandes, 3 731 réponses), d'où un décalage ;
+  - cas de lecture : octet par octet en mode long, file vide, `tcflush`, `FIONREAD`, file pleine (16 réponses) : bons.
+- Initial D 4 et 5 ne passent pas par `driveBoard.c` : leurs trames sont prises à `_sSCI::send` (`idFeedbackSend`,
+  `patch.c`) et leur port n'est jamais ouvert, ils ne reçoivent donc aucune réponse. Le test du retour de force
+  d'Initial D 5 n'en a pas besoin (demande 122).
+- Les jeux de `driveBoard.c` (OutRun 2 SP, Hummer, R-Tuned, Race TV) n'ont pas été relancés : aucune copie locale.
+  Ce qui change pour eux : `FF` répond `11` (Race TV `B4`) comme une carte froide, et la recherche d'index dure 4 s au
+  lieu d'être instantanée ; Race TV reçoit maintenant des trames de 4 octets (mode `14`), comme sur la borne.
+
+### Release du 27/10 (demande 120)
+- Les quatre commits du choix du périphérique de retour de force poussés (`e543178..2aab762`).
+- Faite par `release.py`, la première du jour (sans suffixe), MinGW recompilé de zéro depuis `2aab762` exactement :
+  tout ce que portait la 20261026-5, plus `FFB_DEVICE` (liste dans Contrôles, changement en direct, repli sur
+  Automatique et reprise au branchement).
+- `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261027-njz3-win32.zip`, 18,3 Mo ; SHA-256 du zip
+  `cf698da467a2753045c1c6dbc6c76c783ef01e8fae5fa233cac75c0afcf1484a`, de `linuxloader.exe`
+  `9b926eecb91af497f732c0d1b2bb1f92b0637d83d3ebc8f3394cfd29da5ff2c7` ; `ll-deps` identique à la 20261026-5.
+- Testée depuis le zip extrait : `--version` → « Build: linuxloader-v3.0.12-ffbedition-20261027-njz3 FFB Edition »,
+  le nom exact du zip ; `--create config` écrit `FFB_DEVICE = AUTO` dans `[ForceFeedback]`. Pas lancée sur un jeu
+  (aucune copie locale), ni installée sur les bornes.
+
+### Choix du périphérique de retour de force (demande 119)
+- Demande du propriétaire relayée par la session « Driveboard émulation et force feedback (Berstett) », la même
+  dans les autres émulateurs : sur une borne, le volant peut être lu sur un périphérique et le moteur branché sur un
+  autre. Jusqu'ici les effets allaient au périphérique du joystick 0 (ou au premier périphérique à retour de force
+  trouvé seul, en repli).
+- `[ForceFeedback] FFB_DEVICE` : `AUTO` (par défaut, ou vide) garde ce choix ; sinon le nom du périphérique tel que
+  SDL le donne (`SDL_GetHapticNameForID`, le nom produit DirectInput sous Windows, celui d'evdev sous Linux), comparé
+  sans la casse ni les espaces autour ; le premier branché qui porte ce nom et sait jouer une force constante ou une
+  vibration est pris. Un nom absent : ligne WARN et choix automatique. Deux périphériques du même nom ne se
+  distinguent pas (le premier). `--set ForceFeedback.FFB_DEVICE=...` le règle pour un lancement.
+- `forceFeedback.c` : un seul périphérique cible (`ffbHaptic`) au lieu de `sdlJoysticks.haptics[0]`. Le modèle de la
+  carte suit maintenant les trames du jeu quel que soit le périphérique, y compris une manette à vibration, pour
+  qu'un volant choisi en cours de partie joue l'état courant. Changement (`sdlFfbSelect`, appelé par la page
+  Contrôles) : sous un verrou que le fil FFB prend aussi pour parler au périphérique, effets arrêtés et détruits sur
+  l'ancien, créés sur le nouveau, puis le fil FFB renvoie l'état de la carte (en pause tant que les paramètres sont
+  ouverts, comme avant). Le fil du jeu ne prend jamais ce verrou.
+- Tab > Contrôles > Retour de force : liste « Périphérique » (Automatique, puis les périphériques à retour de force
+  branchés ; un nom enregistré absent apparaît grisé « (non connecté) »), en jeu la ligne « Forces envoyées à : … » ;
+  « (retour de force) » marque dans la liste des périphériques la manette qui reçoit les effets.
+- Essais sur vJoy avec un petit programme qui lie `forceFeedback.c` seul (`ffb_device_test.c`, dans le scratchpad) :
+  `FFB_DEVICE = "  vjoy DEVICE "` ouvre « vJoy Device » en mode volant, couple reçu par vJoy (+5039 puis -5039 sur
+  ±10000 pour 84 à ±0x40), « vJoy » seul ne correspond pas, un nom absent retombe sur le choix automatique. Première
+  manette sans retour de force simulée (Automatique = aucun périphérique) : passer à Automatique arrête et libère les
+  quatre effets sur vJoy ; revenir à « VJOY device » les recrée et rejoue l'état de la carte, dont le couple à droite
+  reçu entre-temps (-5039). Compilé MinGW et MSVC.
+- Page vue dans le sélecteur (MinGW, fenêtre visible) : « Périphérique » propose Automatique et « vJoy Device »,
+  le choix est enregistré par Sauvegarder (`FFB_DEVICE = vJoy Device`, ligne retirée ensuite du `linuxloader.ini` de
+  `build-mingw`). Le nom de retour de force n'est pas celui du joystick : vJoy s'appelle « Shaul Eizikovich vJoy -
+  Virtual Joystick » dans la liste des périphériques et « vJoy Device » en retour de force. Pas essayé dans un jeu,
+  ni avec deux vrais périphériques à retour de force (un seul ici).
+- Règle du propriétaire pour tous les émulateurs, transmise par la session Flycast (« Multi-Board en thread et non
+  process ») : Automatique tant que le périphérique choisi est absent, puis ce périphérique dès qu'il est branché.
+  Ajouté : une surveillance des événements SDL (`SDL_AddEventWatch`, sur le fil qui pompe les événements, où SDL met
+  aussi à jour sa liste des périphériques à retour de force, avant d'envoyer l'événement) ; à chaque manette branchée
+  ou débranchée, le périphérique nommé débranché laisse les effets au choix automatique (« FFB: "…" unplugged »), et
+  un périphérique nommé absent jusque-là les reprend dès qu'il apparaît (« FFB: "…" plugged in »), avec l'état
+  courant de la carte. Essayé avec le même petit programme et des événements de manette simulés : nom absent, puis
+  « vJoy Device » qui « apparaît » à l'événement de branchement (effets créés, couple courant -5039 rejoué), un
+  débranchement d'une autre manette ne change rien. Un vrai débranchement n'est pas essayé (il faudrait toucher à
+  la configuration du pilote vJoy, partagé avec les autres sessions).
+
+### Lampes d'OutRun 2, guide des pédales (demande 118)
+- Retour d'un utilisateur d'OutRun 2 transmis par le propriétaire : pédales relâchées qui accélèrent et freinent,
+  pas de retour de force, lampe Start muette alors que View et le bandeau leader marchent comme sous TeknoParrot.
+- Lampes, lues dans le jeu : `CabinetLampOn` et `CabinetLampBlink` rangent les lampes dans un octet envoyé par
+  `ReadIO` à la carte JVS (`amJvspReqGeneralOutput1`), donc dans `RawLamps` : Start 0x80 (`lamp0`, sortie JVS 1,
+  `DispPushStart`, seulement pendant « PUSH START »), changement de vue 0x08 (`lamp4`, `CheckViewChange`), lampes des
+  deux pilotes 0x20 et 0x04 (`lamp2`, `lamp5`, qui clignotent ensemble à « Select the main driver »). Nommées dans la
+  liste des sorties (`gameLamps`). Celles de Hummer (`clMenuLED`, bits 0x08, 0x10, 0x20, 0x04) restent génériques :
+  leur rôle à l'écran n'est pas connu.
+- Guide des contrôles : `_POSITIVE_SIDE` / `_NEGATIVE_SIDE` (pédale qui repose au milieu de son axe) et une section
+  « Pedals » : regarder les barres de la page Contrôles au repos (50 % : `_SIDE`, 100 % : `_INVERTED`), les flèches
+  du clavier liées à `P1_Gas_Digital` et `P1_Brake_Digital` qu'un programme peut tenir enfoncées (cas des bornes, 25/10),
+  puis la calibration du jeu (OutRun 2 : CALIBRATION SETTING).
+- Retour de force : en émulé, vers le joystick 0 seulement (ligne « FFB: Haptic opened from joystick 0 »),
+  OutRun 2 n'envoyant surtout que ressort, amortissement et secousses ; avec les vraies cartes de la borne, « Vraie
+  carte sur COMx » pour la carte de pilotage dans Options du jeu > Cartes. Pas vérifié chez l'utilisateur ; la liste
+  des sorties avec les nouveaux noms n'est pas vérifiée à l'écran (compilée MinGW et MSVC).
+
+### Décor blanc d'OutRun 2 avec le dossier d'écriture, Hummer en link (suite de la demande 117)
+- Release `linuxloader-v3.0.12-ffbedition-20261026-2-njz3-win32.zip` faite à la demande du propriétaire depuis
+  `00d0511` (adresses dans le journal des sockets) : SHA-256 du zip
+  `fc225520cfba622efff70ed571a2bcf3c10041336da1e1935a83d505b455dcf5`, de `linuxloader.exe`
+  `984268b92814681d19292394278c81b809be3d4ada29ef977f5643a7ac83c311`, `ll-deps` identique à la 20261026.
+- Décor blanc d'OutRun 2 en course (vu par le propriétaire sur les deux bornes, avec `Jennifer`) : seuls le HUD et
+  l'ombre de la voiture dessinés, « OpenGL Error … 1282 (psPredrawPsdShader:2225) » à chaque image. Reproduit ici
+  (RTX 3050 et Intel : ni la carte, ni le pilote, ni `BOOST_RENDER_RES`). Un build du 21/10 et un du 24/10 rendaient
+  bien… sans dossier d'écriture ; la version actuelle aussi sans lui. La cause : `CreatePresetPsdPixelShader` fait
+  `opendir("./shader/fs/psd/")`, puis `chdir` dans ce dossier, et lit chaque programme par son seul nom (`stat`,
+  puis `GlFragmentShader_createShaderFromFile`). Avec un dossier d'écriture, le dossier courant est
+  `WRITE_DIR\<jeu>` et les chemins relatifs y étaient rattachés à sa racine : le `chdir` vers un dossier qui n'existe
+  que dans le dossier du jeu échouait, aucun programme n'était lu, `glBindProgramNV` refusait les identifiants.
+  Correction (`writeDirChdir`) : le dossier est fait dans `WRITE_DIR\<jeu>` et le jeu y entre ; le loader garde le
+  sous-dossier courant et y rattache les chemins relatifs suivants (`..` compris), lus là puis dans le dossier du jeu.
+  Vérifié : course entière avec un dossier d'écriture (une seule erreur OpenGL, comme sans). Les bornes ont un dossier
+  d'écriture pour tous les jeux : OutRun 2 seul y était blanc aussi.
+- Hummer en link : « Error 1303, There is an error in the LINK ID SETTING » sur les deux bornes (journal d'Image
+  borne). Le jeu lance `./check_ip.sh 192.168.1.4` (ou .5) avant son link : le script fait `arping -D` et rend 0
+  quand aucune autre machine n'a l'adresse. Le loader ne lançait pas ce `system()` (127, commande introuvable), d'où
+  l'erreur. Il rend maintenant 0. Les `bind` de Hummer à chaque `IP_CAB` (seule celle de la borne réussit) sont
+  normaux, comme sous Linux. Hummer ne demande pas eth0 : pas de ligne « Link: » pour lui non plus.
+- Sega Race TV en link : CABINET ID « 1 (MAIN) » et « 2 (SUB) » (les vrais libellés) ; la SUB reste sur « Searching
+  MAIN Cabinet », la MAIN sur son écran d'initialisation. Dans le journal de la MAIN, la socket d'écoute des
+  recherches (`SO_BROADCAST`, `SO_REUSEADDR`) échoue à son `bind` : `CConnectSceneObj::EnterCreateMaster` la lie à
+  l'adresse de broadcast que donne `SIOCGIFBRDADDR` (192.168.1.255), ce que Linux accepte (la socket reçoit alors
+  les broadcasts) et Windows refuse (`WSAEADDRNOTAVAIL`, vérifié ici). Une socket UDP liée à 255.255.255.255 ou à
+  une adresse en .255 est maintenant liée à toutes les adresses sur son port, ce qui lui fait recevoir ces
+  broadcasts sous Windows. Pas d'essai possible ici sans Sega Race TV ni seconde machine.
+- Initial D 4 Export en link : SEAT NUMBER (4e ligne, SINGLE, 1P, 2P) à 1P et 2P ; « Link: … (ID_IP_SEAT_1) » et
+  « (ID_IP_SEAT_2) », eth0 lu par le jeu (« LocalHost IPAddr: c0a80104 »). Le siège 2 reçoit les 43 paquets du
+  siège 1 puis tombe en « ERROR: 599 », le siège 1 n'appelle jamais `recvfrom`. Le jeu attend ses datagrammes par
+  `select` (`cUDPSocket::receiveFrom`, `polling`) et le `select` du loader rendait toujours 0 pour Initial D (ou 1
+  sans regarder pour les jeux à carte moteur), sans voir les sockets. Il passe maintenant leurs bits à Winsock :
+  les numéros de socket de Windows dépassent 1024, la taille d'un `fd_set` Linux, et le jeu a posé le bit de la
+  sienne au-delà, à `nfds - 1` : lu et réécrit là (les bits entre 1024 et lui, de la mémoire voisine, ne sont pas
+  regardés). Vérifié sans régression sur OutRun 2 (course, attente du link). `poll` reste un bouchon (Initial D ne
+  s'en sert que pour les fichiers).
+- Release `linuxloader-v3.0.12-ffbedition-20261026-3-njz3-win32.zip` (faite par `release.py` depuis `098c718`, à la
+  demande du propriétaire) : les quatre corrections (décor blanc d'OutRun 2, `check_ip.sh` de Hummer, `bind` sur une
+  adresse de broadcast pour Sega Race TV, `select` sur les sockets pour Initial D). SHA-256 du zip
+  `fd32935215b7134eb69866d16a90b38dbe95b675f26cac0e686c8e422ea476a0`, de `linuxloader.exe`
+  `5644b0975eedffbb026cabe33ece32d633b6927abd0f47d1345605c5de243e8e` ; `ll-deps` identique. Vérifiée depuis le zip
+  extrait : `--version` et une course d'OutRun 2 entière avec un dossier d'écriture.
+- Posée sur les deux bornes par Image borne (accord du propriétaire). OutRun 2 : course link à deux avec le décor
+  complet (racecab1 1er, racecab2 2e). Hummer : plus d'Error 1303, le link passe (paquets de 18 octets entre .4 et
+  .5), puis racecab1 plante (0xC0000005) juste après avoir rouvert ses sockets vers les cabines 3 et 4. Cause :
+  `nsFileDescriptorUtil::lCheckRead(fd)` pose le bit de la socket dans un `fd_set` de 128 octets sur sa pile
+  (`bts`) ; avec un numéro de socket Windows (2404), le bit tombe 300 octets plus loin, dans le cadre de
+  l'appelant. Sous Linux une socket a un petit numéro. Correction : les jeux reçoivent des descripteurs de
+  socket de 900 à 1023, chacun tenant lieu d'une socket Winsock (`sharedSocketFdNew`, `sharedSocketOf`), traduits
+  par toutes les fonctions de socket du pont, `close`, `read`, `write`, `ioctl`, `fcntl`, `select`, `epoll` et
+  `getpeername`. Le `select` n'a plus à lire au-delà de 1024. Vérifié sans régression : OutRun 2 (attente du link,
+  course), Dead Heat (vérification du link en multicast, attract, partie).
+- Avec la -3, Initial D 4 Export tombait en 599 des deux côtés, alors que ses pings d'un octet passaient dans les
+  deux sens : le jeu lisait sur des numéros de socket jamais créés (3060, 2996, 2728, 2220 au lieu de 2216, même
+  800), ses champs de socket abîmés par ses `FD_SET` sur les grands numéros : même cause que Hummer. Sega Race TV
+  se relie (MAIN « 2 PLAYERS GAME CAN BE HELD »).
+- Release `linuxloader-v3.0.12-ffbedition-20261026-4-njz3-win32.zip` (depuis `73d53f5`, à la demande du
+  propriétaire) : les descripteurs de socket 900 à 1023. SHA-256 du zip
+  `f6a7eaaaa3cd7f32f2c55a5fe0dc2cda53a5e2058a6dd72050ceca2c8fca87c8`, de `linuxloader.exe`
+  `8c7038188c31c2bb5f4851e6c6a56708a2334f4e2fc5467871e853fca9130a4d` ; `ll-deps` identique. Vérifiée depuis le zip
+  extrait : `--version`, attente du link d'OutRun 2 (sockets 900 et 901, diffusions).
+- Posée sur les deux bornes par Image borne (accord du propriétaire). Hummer : link en course, même course des
+  deux côtés (LAP 1/3, 1P et 2P), plus de plantage ; le propriétaire a vu les deux joueurs. Initial D 4 Export :
+  plus d'erreur 599, les deux bornes en démo, sockets en 9xx, pings échangés ; pas encore de partie VS (crédits et
+  carte). Initial D 5 : GAME ASSIGNMENTS a SERVER BOX (ON) puis SEAT NUMBER en 5e ligne (SINGLE, A1, A2) ; A1 et
+  A2, pas d'erreur réseau, paquets reçus de l'autre borne ; pas encore de partie VS. OutRun 2 et Sega Race TV pas
+  refaits avec la -4.
+- Release `linuxloader-v3.0.12-ffbedition-20261026-5-njz3-win32.zip` (depuis `cf39439`, à la demande du
+  propriétaire) : la -4 plus les lampes d'OutRun 2 nommées dans la liste des sorties et le guide des contrôles
+  (rien de changé côté réseau). SHA-256 du zip `be00efdf81b85133f06c57cc39e852f342603972aaa3c9b18850ad0339c832b9`,
+  de `linuxloader.exe` `d75efd2855e91e54acfac2980c9533fd1b52b662778d586e73bde2c6291adf6b` ; `ll-deps` identique.
+  Vérifiée depuis le zip extrait : `--version`.
+- Avec la -4, sans régression : OutRun 2 en course à deux (racecab1 1er, racecab2 2e, voitures 1P et 2P visibles)
+  et Sega Race TV en course à deux (MULTI-PLAYER, « 2PLAYERS GAME! ENTRIES 2/2 », même circuit, vu par le
+  propriétaire). Le link marche donc pour OutRun 2, Hummer et Sega Race TV ; Initial D 4 Export et 5 sont reliés,
+  leur partie VS reste à faire à la borne par le propriétaire (crédits et carte).
+
+### Link d'OutRun 2 essayé sur les deux bornes (suite de la demande 117)
+- Release 20261026 posée sur racecab1 et racecab2 par Image borne, avec l'accord du propriétaire (lanceur
+  `RunLinuxLoaderLinkGame.cmd`, dossiers d'écriture `linuxloader_link_cab1` et `_cab2`).
+- Menu de test d'OutRun 2 : c'est un programme à part, `disk0\JenTest\JenTest`, que le loader ne prend en mode test
+  (`-t`, ou relance après Test) que si le jeu s'appelle exactement `Jennifer` (`testModePath`). Le lanceur passait
+  `Jennifer_patched` : le jeu repartait, sans menu. Avec `Jennifer`, GAME ASSIGNMENTS réglé : LINK ID 1 et 2,
+  TOTAL MACHINE 2, GROUP 1.
+- `Jennifer_patched` (programme modifié par TeknoParrot pour un rendu plus grand) n'affichait qu'un quart de la scène
+  dans le cadre de 800×480 du loader, à l'écran comme dans `shot` : tous les lanceurs de l'image passent à
+  `Jennifer`.
+- Résultat : link qui marche. Les deux bornes sortent de la vérification du réseau (`##MODE INIT## SYSTEM`, puis
+  `DEST`), racecab2 rejoint la partie de racecab1 (ENTRY, « Entry has been closed… Versus Mode »), choix du parcours,
+  du nombre de pilotes et de la boîte, puis course ensemble (1P F50 rouge sur racecab1, 2P jaune sur racecab2).
+- Le décor 3D blanc des captures `shot` en course est l'alpha de l'image (presque nul dans le décor), qu'une
+  conversion en PNG qui le garde montre comme transparent : convertir en RGB.
+- Journal : `bind`, `connect`, `sendto` et `recvfrom` donnent maintenant l'adresse et le port (de l'autre borne pour
+  `recvfrom`), et l'erreur Winsock en cas d'échec ; demandé par Image borne pour la suite. Vérifié ici sur OutRun 2
+  (TOTAL MACHINE 2) : « sendto … to 192.168.1.255:10600 », « recvfrom … from 192.168.1.107:… », « bind … on
+  0.0.0.0:10600 ».
+
+### Link à deux bornes : OutRun 2, Hummer, Sega Race TV, Initial D (demande 117)
+- Demande d'Image borne, relayée par le propriétaire : le link entre racecab1 (192.168.1.4) et racecab2 (192.168.1.5),
+  /24, même commutateur, pare-feu coupé, plus l'adaptateur VPN de TeamViewer (7.x.x.x/8). Exécutables des six jeux
+  copiés seuls depuis le partage pour les lire (scratchpad).
+- Comment chaque jeu fait son link (lu dans les exécutables) :
+  - OutRun 2 SP SDX : son adresse et son masque viennent de l'EEPROM (`OR2_IPADDRESS`, `OR2_NETMASK`, écrits par
+    `setIP`). `nlCbPrepare` en déduit l'adresse de broadcast du sous-réseau et celle des autres bornes : adresse de
+    la borne - LINK ID + n, donc des adresses qui se suivent dans l'ordre des LINK ID. `commLink(port)` : une socket
+    d'envoi UDP en `SO_BROADCAST`, rendue non bloquante par `fcntl`, vers le broadcast ; une socket de réception liée
+    à toutes les adresses sur le même port, lue par un fil.
+  - Hummer Extreme : la table de quatre adresses en `0x9C2FE90` (192.168.76.1 à 4 d'origine, remplacée par
+    `IP_CAB1` à 4) ; la borne lie sa socket (`SO_REUSEADDR`, non bloquante par `fcntl`) à l'adresse de son LINK ID, et
+    envoie en unicast aux autres sur le port 10001. Son adresse doit donc être l'une de celles de son PC.
+  - Sega Race TV (`klib::lan`) : `EnterCheckNIC` fabrique `192.168.49.N` (N selon CABINET ID) et règle eth0 dessus ;
+    le loader remplace ces adresses par `SRTV_IPADDRESS`. `GetLanParam` lie sa socket à l'adresse d'eth0, le maître
+    est cherché par broadcast (`klSearchMaster`), puis connexion TCP. Pas d'appel direct au multicast.
+  - Initial D 4 Export (`cStorePairLinkMonitor`) : link entre deux sièges, en unicast : chaque siège envoie à
+    l'adresse de l'autre, prise dans une table que le loader remplace par `ID_IP_SEAT_1` et `2` (192.168.37.49 et 50
+    d'origine). Initial D 5 : la même chose (table patchée en `0x0833E2DB`).
+  - Initial D 4 japonais (Rev B) : pas de cette table ; un réseau à routeur et DHCP (192.168.37.254,
+    `seqInitNetwork::tickWaitDHCP`), aucun patch dans le loader, même sous Linux : pas pris en charge ici.
+- Trous du loader sous Windows, corrigés :
+  - `fcntl(F_SETFL, O_NONBLOCK)` était ignoré pour les sockets : celles du link d'OutRun 2 et de Hummer restaient
+    bloquantes. Il passe maintenant par `FIONBIO` (`sharedSocketFcntl`), et `F_GETFL` répond d'après l'état gardé
+    (Winsock ne sait pas le dire) ; `FIONBIO` et la fermeture le tiennent à jour.
+  - Une socket UDP Windows fait échouer son `recvfrom` suivant par `WSAECONNRESET` quand un de ses datagrammes n'a
+    trouvé personne (ICMP port injoignable), ce que Linux ne fait pas : désactivé à la création (`SIO_UDP_CONNRESET`),
+    sinon une borne qui envoie avant que l'autre écoute prendrait une erreur.
+  - eth0 vu par les jeux (`ioctl SIOCGIFADDR`) : 127.0.0.1 sauf pour Sega Race TV. Maintenant aussi l'adresse de la
+    borne pour OutRun 2 (`OR2_IPADDRESS`), Hummer (celle des `IP_CAB1` à 4 qui est au PC) et Initial D 4 Export et 5
+    (celle des `ID_IP_SEAT_1` et 2 qui est au PC), quand l'une d'elles est une adresse du PC (essai de `bind`) ; une
+    ligne WARN « Link: this cabinet's address is … (clé) » le dit. Sinon rien ne change (127.0.0.1, jeu seul).
+  - Le fichier `linuxloader.ini` par défaut explique ces clés.
+- Essai ici (OutRun 2, MinGW, mode agent caché, `OR2_IPADDRESS` = l'adresse de ce PC) : TOTAL MACHINE réglé à 2 au
+  menu de test, le jeu affiche « CHECKING NETWORK NOW, TOTAL NODES 2, NODE ID 1 », envoie ses diffusions de 1248
+  octets et reçoit les siennes, et continue de tourner en attendant l'autre borne. Un vrai link n'est pas possible
+  sur un seul PC (une seule adresse réseau, même port) : l'essai à deux bornes revient à Image borne.
+- Réglages par borne (`[Network]`, `ENABLE_NETWORK_PATCHES = true` ; racecab1 / racecab2) :
+  - OutRun 2 : `OR2_IPADDRESS` 192.168.1.4 / 192.168.1.5, `OR2_NETMASK` 255.255.255.0 ; menu de test, GAME
+    ASSIGNMENTS : LINK ID 1 / 2, TOTAL MACHINE 2, GROUP identique (1) ;
+  - Hummer Extreme : `IP_CAB1` 192.168.1.4 et `IP_CAB2` 192.168.1.5 sur les deux, `IP_CAB3` et `IP_CAB4` sur des
+    adresses libres (celles du fichier par défaut, 192.168.1.4 et 5, sont celles des bornes) ; menu de test, GAME
+    ASSIGNMENTS : LINK ID 1 / 2 ;
+  - Sega Race TV : `SRTV_IPADDRESS` 192.168.1.4 / 192.168.1.5 ; menu de test, GAME ASSIGNMENTS : CABINET ID MAIN /
+    2-SUB (libellés d'après le code du loader, pas encore vus à l'écran) ;
+  - Initial D 4 Export, Initial D 5 : `ID_IP_SEAT_1` 192.168.1.4 et `ID_IP_SEAT_2` 192.168.1.5 sur les deux ; menu de
+    test, GAME ASSIGNMENTS : SEAT NUMBER 1 / 2.
+- Release pour l'essai à deux bornes : `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261026-njz3-win32.zip`
+  (faite par `release.py` depuis `97be116` : lampes Namco, Gaelco et JVS bit par bit, liste des sorties, link),
+  18,3 Mo ; SHA-256 du zip `e6476774ecb6c5a15b46d3b12dd699a3449e9f4e6f6d0665772e3c545f432a4e`, de `linuxloader.exe`
+  `fde22f0a95d3272326d19c80e8b3fd634f7bac4ff176bef2187ad139a9e0722d` ; `ll-deps` identique à la 20261025-4. Vérifiée
+  depuis le zip extrait : `--version` (« Build: linuxloader-v3.0.12-ffbedition-20261026-njz3 FFB Edition ») et le
+  fichier par défaut. Envoyée à Image borne avec les réglages ; la pose est décidée par le propriétaire.
+- Liste des sorties dans les autres émulateurs (demande 116) : sm2-emu, Flycast et Supermodel l'ont faite dans le même
+  style, selon le jeu en cours (Supermodel sans valeur dans son lanceur, avec valeurs dans son menu en jeu) ; rien
+  n'est commité chez eux, ils attendent l'accord du propriétaire.
+
+### Lampes Namco, Gaelco et JVS bit par bit, liste des sorties (demandes 113 à 115)
+- Sorties réseau (`netOutputs.c`, TCP 8000) : `netOutputsSetGpoBit` éteint, allume ou inverse une seule sortie (lampe n
+  = bit 7 - n % 8 de l'octet n / 8, comme la sortie JVS n + 1) ; `RawLamps*` et `lampN` partent comme pour les
+  écritures par octet, seulement aux changements.
+- JVS : `CMD_WRITE_GPO_BIT` (sortie, puis 0 éteindre, 1 allumer, 2 inverser) est transmise ; elle était acceptée sans
+  suite.
+- Gaelco (`gaelcoIo.c`) : les sorties 0 à 3 de `COMMAND_WRITE_OUTPUT` sont des octets de bits
+  (`G3Dintf_ports::setOutBits80000`, `80001`, `80002`), donc `RawLamps` à `RawLamps3` ; le moteur (4 et 5) et le
+  vibreur (6) restent sur `RawDrive`. Lu dans les exécutables :
+  - Ring Riders : sortie 0, lampes de la cabine sur les bits 0 à 3, sécurité de la plateforme sur le bit 5 ; sortie 1,
+    lampes de la cabine sur les bits 7, 2 et 3, impulsions du compteur de pièces sur le bit 5, coupure du son sur le
+    bit 0 ; sortie 2, bits 7, 2 et 3 éteints au menu de test ;
+  - Championship Tuning Race (`IOFrontal`) : sortie 0 seulement, compteur de pièces sur le bit 0, ampoules
+    (`procesaBombillas`) sur les bits 1 et 2, coupure du son sur le bit 3 ;
+  - Tokyo Cop, interface ancienne : les mêmes octets écrits sur les ports 0x40 et 0x41 (`set_out_bits_40` et `_41`),
+    donc `RawLamps` et `RawLamps1` : sur 0x41 les lampes de la cabine (`enableCabinetLight`) sur les bits 7 (bouton de
+    sirène, `luzBocina`, `lamp8`), 2 et 3, le compteur de pièces sur le bit 5 (`lamp10`) ; sur 0x40 la plateforme
+    (bits 4 à 7).
+- Namco (`deadHeatIo.c`) : les lampes de la cabine sont celles de la carte Kickback. `clKickback::setLamp` et ses
+  variantes nommées les rangent dans l'instance, envoyées par le fil de la carte, dont le port reste fermé ici ;
+  `n2JvioTxPl` (`setupGOUT`) ne fait que configurer les sorties de la carte N2. Elles sont lues dans l'instance à
+  chaque image, avec le ressort et le reste, et deviennent `RawLamps` (`lamp0` la première) :
+  - Dead Heat : 7 mots à partir de 0x04 (View, Nitro, PinKey, SheetKey, RingTopKey, RingCenterKey, RingBottomKey),
+    allumés quand leur intensité (bits 0 à 3) n'est pas nulle. Le bit 4 est le drapeau que `setLamp` et
+    `setLampFloat` prennent avec elle ; il remet aussi un compteur à 0x14 à zéro (le clignotement, semble-t-il) ;
+    `clrLamp` efface les deux. Un premier essai qui lisait le bit 4 comme « allumée » donnait toutes les lampes
+    allumées au démarrage, puis plus rien ;
+  - Maximum Heat 3D : les mêmes à partir de 0x06 ; Dead Heat Riders : 8 mots à partir de 0x04 (View, Nitro, six sans
+    nom) ;
+  - Maximum Tune 3 et 3DX+ : deux entiers à 0x04 (View) et 0x08 (Intrude, le défi), allumés s'ils ne sont pas nuls ;
+  - Nirin : pas de carte Kickback, pas de lampe.
+  Seuls les exécutables ont été copiés depuis le partage de racecab1 pour les lire (scratchpad), et Dead Heat en
+  entier pour l'essai, remis à la Corbeille ensuite.
+- Paramètres, onglet « Sorties et réseau » (en jeu) : un tableau de dix lignes avec barre de défilement et en-tête
+  fixe, « Ce que ce jeu envoie » : nom, type, signification, dernière valeur envoyée (« - » tant que rien n'est parti
+  ou que les sorties sont coupées). Lignes : `mame_start` (texte), chaque `RawLamps*` (octet) suivi de ses `lampN`
+  (0 ou 1) avec leur sens connu, `RawDrive` (octets des trames de la carte servo) pour les jeux qui en envoient,
+  `mame_stop`. La liste suit la carte du jeu, comme la description des cartes de l'onglet « Options du jeu »
+  (`gameLamps` dans `guiGameOptions.cpp`) ; traduite en français.
+- Essais (MinGW, mode agent caché, client TCP sur un port d'essai ; copies locales remises à la Corbeille ensuite) :
+  - Tokyo Cop : `RawLamps` et `RawLamps1` ; la lampe de sirène (`lamp8`) clignote, les lampes de cabine 12 et 13
+    allumées, le compteur de pièces (`lamp10`) pulse à chaque pièce ;
+  - Ring Riders : les lampes de cabine de la sortie 0 (`lamp4` à `lamp7`) en chenillard, `lamp8` qui clignote, le
+    compteur de pièces (`lamp10`) aux pièces ;
+  - Dead Heat : les 7 lampes éteintes pendant l'attente du link, puis en attract les lampes 0 à 2 allumées tour à tour
+    chaque seconde et des salves de clignotements ; en partie, les lampes 4 à 6 changent d'intensité sans s'éteindre.
+    Champs lus en mémoire par l'agent (`mem`) : `e001` éteinte, `ef01` pleine intensité, `e301` faible ;
+  - Maximum Heat 3D, Dead Heat Riders, Maximum Tune 3 et 3DX+, Championship Tuning Race : offsets lus dans leurs
+    exécutables, pas lancés ; aucun jeu connu n'écrit par `CMD_WRITE_GPO_BIT`, ce chemin n'est pas essayé.
+  - Liste des sorties : capture de Dead Heat lancé normalement (fenêtre visible, vJoy masqué), onglet « Sorties et
+    réseau » en français, défilement jusqu'à `RawDrive` (8) et `mame_stop`.
+- Les sessions sm2-emu, Flycast et Supermodel ont reçu, à la demande du propriétaire, la consigne d'afficher la même
+  liste dans le même style, selon le jeu en cours.
+- Image borne a demandé le link à deux bornes d'OutRun 2, Hummer, Sega Race TV et Initial D 4/5 : sous Windows,
+  `eth0Address()` présente 127.0.0.1 à ces jeux, le link ne peut donc pas marcher en l'état ; décision du propriétaire
+  attendue.
+
+### Quatrième release du 25/10 (demande 112)
+- Faite par `release.py` (procédure de la demande 110) : suffixe « -4 » calculé d'après les trois zips du jour,
+  `version.h` à 3.0.12 avec `RELEASE_SUFFIX "-4"` le temps du build puis remis, MinGW recompilé de zéro. Contenu :
+  commit `e67aa54` exactement (journal de diagnostic, suffixe du jour, avertissement de copie de réglages périmée, en
+  plus de tout ce que portait la 20261025-2).
+- `emulateurs/releases/linuxloader-v3.0.12-ffbedition-20261025-4-njz3-win32.zip`, 18,3 Mo ; SHA-256 du zip
+  `2b84ce5efb3e277a7848ce30fe2482776f27822f37bc4e4ab2941b87baa97fa1`, de `linuxloader.exe`
+  `53200fe39376ecdcf0385a65a35da98b6246a5602424cdddaca5a59f3016525e` ; `ll-deps` identique à la 20261025-3.
+- Testée depuis le zip extrait : `--version` → « linuxloader v3.0.12 » et « Build: linuxloader-v3.0.12-ffbedition-
+  20261025-4-njz3 FFB Edition », le nom exact du zip ; `--create config`.
+- Dead Heat Riders à 1,25 FPS (campagne du 25/10) : non reproduit par Image borne en trois passes (60 FPS, avec et
+  sans le relevé FFB de vjoyd, retour de force à 0 ou 100). Le chiffre était lu juste après une capture qui minimise le
+  jeu en plein écran : la moyenne du titre englobe la pause. Vitesse à revérifier sans minimiser.
 
 ### Suffixe des releases du jour, copie de réglages périmée (demandes 110 et 111)
 - Le nom du build (`buildEdition`, titre des fenêtres) porte maintenant le rang de la release dans sa journée, comme
@@ -490,7 +2574,7 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
   maintenant `pollEvents`. Test vJoy : pièces, menus à l'accélérateur, Story, course jusqu'à 120 km/h en balayant le
   volant, retour de force vers vJoy (forces constantes, ressort, amortisseur).
 - Maximum Tune 3DX+ (Japon, CRC `0x85A0E7AB`, `WANGAN_MIDNIGHT_MT3DX`) : même moteur que MT3, avec ses symboles ;
-  l'affichage, la clé HASP et le son de MT3 sont trouvés par symbole. Carte N2 et Kickback : mêmes champs, adresses
+  l'affichage et le son de MT3 sont trouvés par symbole. Carte N2 et Kickback : mêmes champs, adresses
   relevées (table `maximumTune3dx` de `deadHeatIo.c`). `clSerialN2` a un champ de plus (descripteur à +8, port à
   +0x10) : le lecteur de cartes trouve ses fonctions par symbole et prend les décalages du jeu.
 - Copie de MT3DX+ : ses liens symboliques Linux sont devenus des fichiers vides (`libso/libboost_*-1_36.so.1.36.0`,
@@ -611,9 +2695,6 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
   (table lue dans le code d'`admGetProcAddress`) sautent aux fonctions de `glHooks`, ou à un bout de code qui signale
   la fonction absente. `LL_ADM_TRACE=1` compte les appels de chaque fonction (journal toutes les 600 images) : c'est
   ce qui a montré `glGetCompressedTexImageARB`, absente, derrière les voitures noires.
-- **Clé HASP** (`hardware/namco/namcoHasp.c`) : `hasp_login/read/write/encrypt/decrypt/get_rtc/legacy_set_rtc` et
-  `clHasp::isAvail` remplacés ; image de 4 Ko (`hasp.bin`) : numéro de série en 12 chiffres ASCII à 0xD00 (somme et
-  complément en fin de bloc), bloc du jeu à 0 (compteur des cartes) ; l'image est en clair.
 - **E/S** (`deadHeatIo.c`) : table `maximumTune3` (bloc de Nirin, `init(bool)`), calibrage en centre et course
   (`centreWidth`), champs de la Kickback par jeu, levier en H (`GEARBOX_H`) : Gear Up/Down (boutons 7 et 8) font
   N→1→…→6 sur les contacts gauche, droite, haut, bas (boutons 5, 6, 3, 4) ; View Change bouton 9, Intrude Change
@@ -638,11 +2719,8 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
   pile ; état : position de la carte '0' à '4', erreur, fin de travail), la course en MSVC, vJoy, l'écoute du
   son ; puis Maximum Tune 3DX+.
 
-### Nirin et Dead Heat Riders sans dongle (demande 77)
-- **Nirin** : `clHASP::check` fait `hasp_login`, `hasp_read` de 64 octets puis `hasp_decrypt`, dont le résultat ne
-  sert qu'au numéro de série affiché : les trois fonctions de la bibliothèque HASP liée au jeu sont répondues comme
-  celles de Dead Heat (`dhHaspLogin`, `dhHaspRead`, `dhHaspDecrypt`). Le jeu passe l'écran titre ; « Insert 2 Coin(s) »
-  ; OK des menus = bouton View (bouton 2), Select = pencher la moto. Course : tour complet, jusqu'à 249 km/h.
+### Nirin et Dead Heat Riders (demande 77)
+- **Nirin** : le jeu passe l'écran titre ; « Insert 2 Coin(s) » ; OK des menus = bouton View (bouton 2), Select = pencher la moto. Course : tour complet, jusqu'à 249 km/h.
 - **Calibrage du guidon de Nirin** : sans `save0/testmode/handle_setting.lua` (écrit seulement par son menu de
   test), `clHandleSetting::read` laisse des zéros et le guidon tourne à gauche des deux côtés. Le loader appelle
   alors la remise à zéro du menu de test (`clHandleSetting::clear` : copie du fichier par défaut de `data/save` par
@@ -650,8 +2728,6 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
 - **« BACKUP ERROR » à chaque démarrage de Nirin** : deux causes, corrigées pour tous les jeux (ci-dessous) : la
   liste `find` écrite en mode texte (le `\r` dans les noms) et `st_ctime` de Windows (date de création) que le jeu
   compare à `st_mtime` (« ghost initialize because of Time Diff »).
-- **Dead Heat Riders** : sa « clé HASP » est un appareil USB (0B9A:0C10) dont `clHASP::Check` lit seulement le
-  numéro de série (commençant par 2706, puis 2, puis 01) ; la libusb du loader présente cette clé pour ce jeu.
 - **Cartes de Dead Heat Riders** : `n2jvio` et `clSystemN2` comme Dead Heat (bloc d'état à 0x08F9C2A0, même
   disposition), champs du calibrage espacés de 16 octets, frein au repos et à fond ; carte Kickback sur son propre
   port série, type de couple lu à 0 (`setTRQPowerType` : `mov eax,[ebp+0xc]` → `xor eax,eax`), auto-test passé ;
@@ -698,9 +2774,9 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
   gauche 61056, centre 40768, droite 18112) : la vérification de calibrage accepte les deux sens.
 - **Essais** (mode agent, MinGW et MSVC) : contrôles du démarrage passés (BACKUP DATA, JV I/O, CLOCK), démo, pièces
   comptées (CREDIT 2/2), interrupteur Test (enclenché) : menu de test, I/O TEST, SWITCH TEST.
-- Ensuite bloqué par sa clé HASP (« USB DONGLE ERROR ») : levé à la demande 77 (ci-dessus).
+- Suite à la demande 77 (ci-dessus).
 
-### Six jeux non protégés (demandes 55 à 59)
+### Six jeux de plus (demandes 55 à 59)
 - Copiés de `\\racecab1\C\racecab\Games` par robocopy (`/R:600 /W:30 /MT:4`, le partage décroche) : `initiald4fr`
   4,8 Go, `maxheat3d` 3,0 Go, `deadheatriders` 2,4 Go, `ringriders` 182 Mo, `tokyocop` 440 Mo, `gaelcotuning` 578 Mo.
 - **Initial D 4 Export FR** (reconnu comme Rev D, SBNK) :
@@ -727,7 +2803,7 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
 - **Maximum Heat 3D** (US DRIVE rév. 8807, le moteur de Dead Heat rév. 6273) :
   - Entrée de jeu `MAXIMUM_HEAT_3D` (CRC partiel 0xF932E88E) et groupe `GROUP_DEAD_HEAT` commun aux deux jeux
     (shaders, entrées, interrupteur Test).
-  - Mêmes patches que Dead Heat aux adresses de ses symboles (HASP, link group, deux destructeurs) ; carte d'E/S N2
+  - Mêmes patches que Dead Heat aux adresses de ses symboles (link group, deux destructeurs) ; carte d'E/S N2
     et carte Kickback de `deadHeatIo.c` par une table d'adresses par jeu (mêmes champs, `clKickback` décalé de 4
     octets après 0x7C).
   - Pas le patch du PCB ID : `clNet::getPcbId` est en base 0 ici (option du menu de test moins 1).
@@ -1052,8 +3128,7 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
   - ALSA : le pilote son de Namco (`nsAdrv.dll`, une bibliothèque Linux) demande 37 fonctions de plus (mixeur vide,
     infos de carte, taille de tampon et de période, `snd_pcm_wait`) et le format S32 ; le tampon arrondi au-dessus
     (255 trames au lieu de 256 faisait quitter le jeu).
-  - Une entrée de jeu (`DEAD_HEAT_US`, CRC 0x7A3A5554) et les patchs de `dh_emu.c` : dongle HASP (login, read,
-    decrypt), PCB ID (1, ou `DH_PCB_ID`), groupe réseau, deux arrêts d'objets.
+  - Une entrée de jeu (`DEAD_HEAT_US`, CRC 0x7A3A5554) et les patchs de `dh_emu.c` : PCB ID (1, ou `DH_PCB_ID`), groupe réseau, deux arrêts d'objets.
   - Shaders : le jeu quitte si un message de compilation n'est pas vide ; le pilote Intel avertit du `#version`
     absent et refuse `gl_TexCoord[i]` sans taille déclarée (écrit pour NVIDIA). Pour Dead Heat, `#version 110` et
     `varying vec4 gl_TexCoord[8];` sont ajoutés en tête, et le message d'un shader compilé est vidé.
@@ -1107,12 +3182,12 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
 - Reste : le son à écouter (en mode agent caché il est coupé), le sens du reflect, une partie au volant réel.
 
 ### Dead Heat : étude (demande 37)
-- `\\racecab1\C\racecab\Games\Dead Heat - Namco ES1` : `a.elf` (US DRIVE rév. 6273), `dh_emu.c` (patchs HASP, PCB
-  ID, caméra, son), lancé par TeknoParrot (BudgieLoader). Copié : `games/deadheat/a.elf` seul.
+- `\\racecab1\C\racecab\Games\Dead Heat - Namco ES1` : `a.elf` (US DRIVE rév. 6273), `dh_emu.c` (patchs PCB ID,
+  caméra, son), lancé par TeknoParrot (BudgieLoader). Copié : `games/deadheat/a.elf` seul.
 - Bibliothèques : libSDL-1.2, libGL, libGLU, libstdc++.so.6, libpthread, librt, libz, libm, libgcc_s, libc, libdl.
 - Manque au loader : les 18 fonctions SDL 1.2 utilisées (fenêtre OpenGL, événements, clavier, souris, manettes),
   une vingtaine de fonctions système (epoll, eventfd, pipe, `pthread_kill`, `pthread_sigmask`, `statvfs64`,
-  `getpwuid_r`, `catopen`/`catgets`, `if_nametoindex`, `timegm`, `syscall`, `mlockall`...), les patchs HASP de
+  `getpwuid_r`, `catopen`/`catgets`, `if_nametoindex`, `timegm`, `syscall`, `mlockall`...), les patchs de
   `dh_emu.c` aux adresses de cette version, une entrée de jeu, et sans doute le son 5.1 et la caméra (à couper dans
   `data/csv/config.csv`). Les commandes passent par une manette SDL d'après le README.
 
