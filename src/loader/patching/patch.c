@@ -727,6 +727,40 @@ static void id5HomeAreaFix(void)
     log_warn("Initial D 5: seqCreateCard::tickHomeAreaInfo not recognized, home area not guarded");
 }
 
+// Initial D 4 and 5: [Network] ID_SEAT, the cabinet's seat, in place of the one kept in its backup EEPROM (the test
+// menu's SEAT NUMBER: byte 0x23, 0 alone, 1, 2; id4/id5::cBackup_eeprom::getSeatNumber, cdecl, this on the stack).
+// Every reader of the seat (the network's addresses, the pairing, the test menu) asks that function
+static int idSeatValue = -1;
+static int idGetSeatNumber(void *eeprom)
+{
+    (void)eeprom;
+    static int logged;
+    if (!logged++)
+        log_warn("Initial D: the game asked its seat: %d", idSeatValue);
+    return idSeatValue;
+}
+
+static void idSeatOverride(void)
+{
+    const char *seat = getConfig()->idSeat;
+    if (!seat[0])
+        return;
+    idSeatValue = seat[0] == '1' ? 1 : seat[0] == '2' ? 2 : 0;
+    static const char *names[] = {"_ZN3id514cBackup_eeprom13getSeatNumberEv", "_ZN3id414cBackup_eeprom13getSeatNumberEv"};
+    for (int i = 0; i < 2; i++)
+    {
+        void *fn = findStaticFnAddr(names[i]);
+        if (!fn)
+            continue;
+        if (MH_CreateHook(fn, (void *)idGetSeatNumber, NULL) == MH_OK)
+            log_warn("Initial D: seat %s (ID_SEAT), not the test menu's", idSeatValue == 1 ? "1" : idSeatValue == 2 ? "2" : "alone");
+        else
+            log_warn("Initial D: the seat's hook failed, the test menu's kept");
+        return;
+    }
+    log_warn("Initial D: cBackup_eeprom::getSeatNumber not found, ID_SEAT ignored");
+}
+
 // Initial D 5 with the server box in use (isUseServerBox): seqInitNetwork::tickInitStoreNetwork waits up to 180 s
 // (add eax,0x2bf20) for the shop's server box (cStoreMonitor), "Initializing IN-SHOP Network...", then goes on without
 // it. There is no box here: 5 s, then ALL.Net (ArcServer) as before.
@@ -762,6 +796,8 @@ int initPatch()
         id5HomeAreaFix();
         id5StoreNetworkWait();
     }
+    if (config->gameGroup == GROUP_ID5 || config->gameGroup == GROUP_ID4_EXP || config->gameGroup == GROUP_ID4_JAP)
+        idSeatOverride();
 
     switch (gId)
     {

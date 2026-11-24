@@ -315,6 +315,8 @@ int createDefaultIni(const char *filePath)
     iniOut(&out, "# ASSIGNMENTS, SEAT NUMBER), the same on both cabinets\nID_IP_SEAT_1 = \"192.168.1.2\"\n\n");
     iniOut(&out, "# Initial D 4 Export and Initial D 5 link: the address of the cabinet set to seat 2, the same on both cabinets\n");
     iniOut(&out, "ID_IP_SEAT_2 = \"192.168.1.3\"\n\n");
+    iniOut(&out, "# Initial D 4 and Initial D 5: the cabinet's seat, in place of the test menu's (GAME ASSIGNMENTS, SEAT NUMBER):\n");
+    iniOut(&out, "# S alone (STANDALONE, SINGLE), 1 or 2. Empty: the test menu's\nID_SEAT = \"%s\"\n\n", defaults.idSeat);
     iniOut(&out, "# OutRun 2 link: this cabinet's address (one of this PC's); the cabinets' addresses follow each other in the\n");
     iniOut(&out, "# order of their LINK ID (test menu, GAME ASSIGNMENTS: LINK ID, TOTAL MACHINE)\n");
     iniOut(&out, "OR2_IPADDRESS = \"192.168.1.2\"\n\n");

@@ -245,6 +245,7 @@ void setDefaultValues(EmulatorConfig *cfg)
     cfg->settingsMenu = 1;
     strcpy(cfg->idIpSeat1, "");
     strcpy(cfg->idIpSeat2, "");
+    strcpy(cfg->idSeat, "");
     strcpy(cfg->nicName, "");
     strcpy(cfg->or2IP, "");
     strcpy(cfg->or2Netmask, "");
@@ -604,6 +605,7 @@ void applyIniConfig(EmulatorConfig *config, const IniConfig *ini)
     config->settingsMenu = getInt(ini, "Launcher", "SETTINGS_MENU", config->settingsMenu);
     getString(ini, "Network", "ID_IP_SEAT_1", config->idIpSeat1, 16);
     getString(ini, "Network", "ID_IP_SEAT_2", config->idIpSeat2, 16);
+    getString(ini, "Network", "ID_SEAT", config->idSeat, 16);
     getString(ini, "Network", "NIC_NAME", config->nicName, 20);
     getString(ini, "Network", "OR2_IPADDRESS", config->or2IP, 16);
     getString(ini, "Network", "OR2_NETMASK", config->or2Netmask, 16);

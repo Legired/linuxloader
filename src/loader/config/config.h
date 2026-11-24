@@ -391,6 +391,7 @@ typedef struct
     int settingsMenu;               // [Launcher] SETTINGS_MENU: Tab opens the settings over a running game
     char idIpSeat1[16];
     char idIpSeat2[16];
+    char idSeat[16]; // Initial D 4 / 5: the seat (S, 1, 2), empty: the test menu's
     char nicName[20];
     char or2IP[16];
     char or2Netmask[16];
