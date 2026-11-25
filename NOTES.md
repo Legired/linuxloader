@@ -92,6 +92,10 @@ Légende : ✅ fait et vérifié · 🔄 en cours · ⏳ à faire · ⚠️ fait
 | 90 | 23/10 | Tableau des jeux faits et restant à faire | ✅ donné dans la conversation ; `BILAN.md` à jour |
 | 93 | 23/10 | Reste-t-il des jeux ? | ✅ deux jeux incomplets : R-Tuned (course entière, plantage MSVC) et Initial D 4 Japon (carte servo, FFB) |
 | 94 | 23/10 | Les faire | ✅ R-Tuned : plus de plantage MSVC, course entière, FFB, menu de test, vJoy ; Initial D 4 Japon : FFB par défaut, course, vJoy (voir journal) |
+| 216 | 25/11 | (Image borne, demande du propriétaire) Le link de linuxloader au-delà de deux bornes, jusqu'au maximum de chaque jeu : maximum par jeu, clés pour N bornes, où vit l'ID de chaque borne, ce qui casse un link plus petit | ✅ réponses dans `docs/Link-Cabinets.md` ; rien n'était limité à deux dans le loader (seulement le lanceur) ; nouvelles clés `[Network] LINK_ID` et `LINK_CABINETS`, écrites par le loader dans les réglages du jeu (`linkSettings.c`) pour 15 jeux ; vérifié sur 8 jeux (fichiers identiques aux modèles cab2 et aux exemples cab4) ; MinGW et MSVC ; pas commité, pas de release (voir journal) |
+| 215 | 20/11 | (Image borne) Quel réglage d'affichage en super-résolution (1024x384, 1280x480 : pixels 2:1 ; 1280x240 : 4:1 ; 1920x240 : 6:1) pour garder la forme du jeu sur le CRT 4:3 puis doubler en largeur ? | ✅ existe déjà : `ASPECT_RATIO = 4:3` avec `DISPLAY_MODE = BORDERLESS_STRETCH`, le même pour tous les modes, 512x384 compris (jeu 16:9 : 1024x288, 1280x360, 1280x180, 1920x180 avec bandes) ; lu dans `blitPresent`. Posé par Image borne le 20/11 (accord du propriétaire) : `ASPECT_RATIO = 4:3` en 1024x384, 1280x240, 1920x240 et 1280x480 seulement (colonne ASPECT_CHARGEURS de `resolutions.csv`), ORIGINAL ailleurs ; vérifié à l'écran sur les deux bornes en 1024x384 pour les 17 jeux solo : 16:9 en 1024x288 avec bandes, l'image 512x384 doublée, 4:3 plein écran ; 1280x240 et 1920x240 pas encore vus |
+| 214 | 19/11 | Pousse et fait une release. Notifie Image borne pour déployer | ✅ `dev/ffbedition` poussé (`525da3c`) ; `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261119-12-njz3-win32.zip` (MinGW : arrêt du retour de force à la sortie, diagnostic des DLL) ; vérifiée depuis le zip ; posée par Image borne sur les deux bornes (accord de njz3, la -11 sauvegardée) ; essai du volant avec BFF laissé à njz3 (voir journal) |
+| 213 | 19/11 | Fait un merge avec upstream | ✅ rien à fusionner : `upstream/main` (`96334eb`, 11/11) déjà dans `dev/ffbedition` (fusion `40b80ef`), aucune autre branche ni étiquette nouvelle (`v3.0.15` la dernière) |
 | 212 | 19/11 | Un utilisateur : le loader plante sur plusieurs jeux, ce qui n'était pas le cas avant (journal `support/zhomgmyf1`) | 🔄 -10, The House of the Dead 4 : `ll-deps\libgcc_s_dw2-1.dll` ne se charge pas, d'où les `_Unwind_*` introuvables (exceptions C++ impossibles) ; mêmes messages reproduits ici en retirant `ll-deps\libwinpthread-1.dll` (le zip a les deux) ; le journal dit maintenant l'erreur Windows et la DLL manquante (ou seulement en 64 bits sur le PATH) ; la fin du jeu (code 0, sans erreur) pas expliquée ; pas commité (voir journal) |
 | 211 | 19/11 | Fait l'arrêt du retour de force à la sortie d'un jeu | ✅ `sdlFfbStop()` (effets arrêtés et détruits, volant fermé, jamais rouvert, 300 ms d'attente au plus) puis couple nul `84 01 00 05` (et sinus nul) avant « mame_stop » pour les trames servo ; appelés dans `sdlQuit()`, à `exit()` (`atexit`), `abort()`, assertion du jeu, sortie de l'agent ; essayé sur vJoy en course de Cruis'n Blast, sortie de l'agent et fenêtre fermée ; MinGW et MSVC ; pas commité (voir journal) |
 | 210 | 19/11 | Fait une release et notifie Image borne pour déployer | ✅ `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261119-11-njz3-win32.zip` (MinGW, `22a2a20` : luminosité après Tab, View, Tunes et clavier PIN de Cruis'n Blast) ; vérifiée depuis le zip ; Image borne prévenue pour déployer, avec le changement du menu de l'opérateur (ViewChange y revient en arrière) ; posée par Image borne sur les deux bornes (accord de njz3, la -10 sauvegardée), essayée sur racecab1 : luminosité après Tab, View, Tunes et la touche 5 du pavé numérique au test des contacts, bons (voir journal) |
@@ -241,6 +245,53 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
 | Gaelco Championship Tuning Race | ✅ course, boîte manuelle, FFB, menu Test | son émulé ; joué par vJoy |
 
 ## Journal de développement
+
+### Link à plus de deux bornes (demande 216)
+- Demande d'Image borne pour le propriétaire (exemple : Daytona USA 3 à 8 bornes, côté windowsloader) : chaque jeu à
+  link jusqu'à son maximum, les clés par borne, où vit l'ID et sa somme, ce qui casse un link plus petit ; réponses
+  dans un fichier du dépôt. Recherche par trois sous-agents en lecture seule (Lindbergh ; Namco et Nirin ; Gaelco et
+  Cruis'n Blast), à partir des exécutables et des modèles `saves_link_cab1`/`cab2` de `gameassets` ; leurs outils
+  et exemples dans le scratchpad (`linkA`, `linkB`, `linkC`).
+- Maximums : OutRun 2, Hummer, Race TV, R-Tuned, les Namco, Nirin, Tuning Race et Ring Riders 4 ; Initial D 4 et 5
+  par paires de deux sièges ; Tokyo Cop 2 ; Cruis'n Blast 8. Rien dans le loader n'est limité à deux : la limite est
+  dans `RunLinuxLoaderLinkGame.cmd` (`_link_cab1`/`2`, `IP_CAB3`/`4` sur .250/.251).
+- `src/loader/hardware/lindbergh/linkSettings.c` (`linkSettingsApply`, appelé dans `init.c` avant l'EEPROM et les
+  patches) : `[Network] LINK_ID` et `LINK_CABINETS` écrits dans les réglages du jeu, sommes refaites, seulement si
+  ça change et si le fichier existe et se vérifie. Blocs SEGA (CRC-32 sans XOR final, chaque bloc deux fois) :
+  OutRun 2, Hummer Extreme, Race TV, Initial D 4 Export Rev D, Initial D 5 Export 2.0, R-Tuned ; Namco
+  `testmode_game_options.bin` (CRC-16/ARC, total gardé à 4 pour Dead Heat Riders), `testmode.lua` de Maximum Tune
+  3 et 3DX+, `testmode_game.lua` de Nirin (CHECK_SUM et somme 16 bits) ; `switch.bin` de Tuning Race et Tokyo Cop
+  (somme 32 bits) ; `machineID`/`networked` de Cruis'n Blast (SHA-1, trois copies). Fichier par défaut documenté.
+- Vérifié ici (mode agent, modèle cab1 + `LINK_ID=2`) : Race TV, Initial D 4 et 5, Dead Heat, Maximum Heat 3D,
+  Maximum Tune 3DX+ et Nirin écrivent exactement les fichiers cab2 ; avec `LINK_ID=4 LINK_CABINETS=4`, exactement
+  les exemples cab4 des sous-agents ; Cruis'n Blast : machineID 2 dans les trois copies, SHA-1 juste. Links à
+  plusieurs copies sur ce PC (sous-agents) : Dead Heat, Maximum Heat 3D, 3DX+ à 3, Nirin à 4, Cruis'n Blast à 3
+  (course à 3 humains). Pas lancés ici : OutRun 2, Hummer, R-Tuned, Tuning Race, Tokyo Cop (dispositions vérifiées
+  sur les modèles) ; rien essayé entre PC ni sur les bornes. MinGW et MSVC compilent.
+- Pièges : OutRun 2 reste sur « CHECKING NETWORK NOW » si TOTAL dépasse les bornes lancées (lu, pas lancé), R-Tuned
+  sans doute aussi ; adresses d'OutRun dans l'ordre des LINK ID ; un seul MAIN pour Race TV ; même total partout pour
+  les Namco (attente de 60 s ou 300 s puis link de ceux présents) ; Dead Heat Riders à 3 copies au plus sur un PC.
+
+### Release 3.0.15 -12 du 19/11 (demande 214)
+- `dev/ffbedition` poussé (`55a8bdf..525da3c`). Depuis `525da3c`, dans un worktree détaché : `version.h` à 3.0.15
+  avec `RELEASE_SUFFIX "-12"`, MinGW (Ninja, Release), 55 avertissements. Worktree retiré ensuite.
+- `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261119-12-njz3-win32.zip`, 18 597 660 octets, SHA-256 du
+  zip `36f12297ddaeb9a3f248af3d00431edd761b1942ef4f8a610a78a1a8eb021234`, de `linuxloader.exe`
+  `c69ff3585211dd79e8405735a880d51b97b54ad8798309bf70421cc4c21a2037` ; mêmes 20 fichiers que la -11, seul
+  `linuxloader.exe` change.
+- Vérifié depuis le zip extrait : `--version` « linuxloader-v3.0.15-ffbedition-20261119-12-njz3 », `--list-games`
+  identique à la -11 ; Cruis'n Blast fenêtre visible, vJoy en volant, sorties réseau lues par un client, course
+  volant à fond, fenêtre fermée : « FFB: the effects stopped on vJoy Device », `84 01 00 05` puis « mame_stop » en
+  dernier, code de sortie 0 ; Race TV à 60 i/s, aucune DLL en échec. Pas essayé : BackForceFeeder, un vrai
+  volant, les bornes.
+- Image borne prévenue pour déployer (demande de njz3) : chemin, empreintes, nouveautés, la -11 à sauvegarder ;
+  essai proposé sur racecab1 : BFF lancé, Cruis'n Blast en course volant tourné, Échap, le volant relâché, et
+  RawDrive 132 1 0 5 puis mame_stop au journal de BFF.
+- Retour d'Image borne (19/11, accord de njz3) : -12 posée sur les deux bornes (SHA-256 du zip et de l'exe
+  vérifiés, `--version` « linuxloader-v3.0.15-ffbedition-20261119-12-njz3 »), les 20 fichiers de la -11
+  sauvegardés dans `_sauvegardes\linuxloader-3.0.15-11-avant-12-20261119` (empreintes vérifiées) ; ini,
+  `controls.ini`, lanceurs et dossiers d'écriture inchangés. Pas d'essai sur borne : njz3 fait lui-même celui du
+  volant avec BFF. BFF et AttractPlus fermés sur les deux bornes.
 
 ### Plantages chez un utilisateur : libgcc_s_dw2-1.dll (demande 212)
 - Journal `emulateurs/support/zhomgmyf1/linuxloader.log` : -10 (`20261118-10`), The House of the Dead 4 Rev A,
