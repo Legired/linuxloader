@@ -9,6 +9,7 @@
 #include "graphics/gpuVendor.h"
 #include "hardware/lindbergh/jvs.h"
 #include "hardware/lindbergh/netOutputs.h"
+#include "hardware/lindbergh/linkSettings.h"
 #include "patching/patch.h"
 #include "patching/patchResolution.h"
 #include "hardware/lindbergh/rideBoard.h"
@@ -119,6 +120,9 @@ void initMain(char *configPath, char *controlsPath)
         MH_CreateHookApi(L"ntdll", "NtAllocateVirtualMemory", (LPVOID)ntAllocateHook, (LPVOID *)&ntAllocateOrig) == MH_OK)
         MH_EnableHook(MH_ALL_HOOKS);
 #endif
+
+    // The cabinet's number and the link's size, in the settings the game and initPatch read (R-Tuned's SRAM)
+    linkSettingsApply();
 
     if (initEeprom() != 0)
         exit(1);

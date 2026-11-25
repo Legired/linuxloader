@@ -400,6 +400,8 @@ typedef struct
     char tooSpicyIpCab2[16];
     char srtvIP[16];
     char localLinkIP[16]; // [Network] LOCAL_LINK_ADDRESS: this copy's address on a link on one PC (127.0.0.2...)
+    int linkId;           // [Network] LINK_ID: this cabinet's number in the link, written into the game's settings; 0 none
+    int linkCabinets;     // [Network] LINK_CABINETS: how many cabinets the link has, likewise; 0 none
     float cpuFreqGhz;
     ArcadeInputs arcadeInputs;
     int inputMode; // 0 = both, 1 = SDL, 2 = EVDEV only

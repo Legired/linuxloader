@@ -328,6 +328,13 @@ int createDefaultIni(const char *filePath)
     iniOut(&out, "# this copy's address, 127.0.0.2 for the first cabinet, 127.0.0.3 for the second... It is also OR2_IPADDRESS and\n");
     iniOut(&out, "# SRTV_IPADDRESS; IP_CAB1 to 4 and ID_IP_SEAT_1 and 2 list the copies' addresses, the same in every copy. Empty:\n");
     iniOut(&out, "# a cabinet on the network, or alone\nLOCAL_LINK_ADDRESS = \"\"\n\n");
+    iniOut(&out, "# This cabinet's number in the link, 1 for the first: written into the game's own settings before it starts,\n");
+    iniOut(&out, "# as its test menu would (OutRun 2, Hummer Extreme and R-Tuned's LINK ID, Race TV's CABINET ID, 1 the MAIN;\n");
+    iniOut(&out, "# Initial D 4 and 5's seat, 1 and 2 a pair, 3 and 4 another; Cruis'n Blast's machine ID, 1 to 8). 0 leaves the\n");
+    iniOut(&out, "# game's settings as they are\nLINK_ID = 0\n\n");
+    iniOut(&out, "# How many cabinets the link has, written likewise where the game has it (OutRun 2's and Hummer's TOTAL\n");
+    iniOut(&out, "# MACHINE, R-Tuned's cabinets; Cruis'n Blast's Network On when more than 1). It must be the number of cabinets\n");
+    iniOut(&out, "# that run: OutRun 2 waits for missing ones. 0 leaves it\nLINK_CABINETS = 0\n\n");
 
     // [EVDEV]
     iniOut(&out, "[EVDEV]\n");
