@@ -92,6 +92,10 @@ Légende : ✅ fait et vérifié · 🔄 en cours · ⏳ à faire · ⚠️ fait
 | 90 | 23/10 | Tableau des jeux faits et restant à faire | ✅ donné dans la conversation ; `BILAN.md` à jour |
 | 93 | 23/10 | Reste-t-il des jeux ? | ✅ deux jeux incomplets : R-Tuned (course entière, plantage MSVC) et Initial D 4 Japon (carte servo, FFB) |
 | 94 | 23/10 | Les faire | ✅ R-Tuned : plus de plantage MSVC, course entière, FFB, menu de test, vJoy ; Initial D 4 Japon : FFB par défaut, course, vJoy (voir journal) |
+| 220 | 26/11 | Ajouter le README.md dans l'archive de release, avec les informations pour configurer le link | ✅ README.md : section « Linking cabinets » (les clés `[Network]`, les jeux et leur maximum, un exemple à deux bornes, les pièges) ; `scripts/windows/pack-release.py` dans le dépôt (le script du scratchpad avait été effacé) : l'archive prend `README.md` à sa racine, refuse un `lang/` en CRLF ; archive d'essai faite et relue (21 fichiers) ; pas commité, pas de release |
+| 219 | 26/11 | Comment fait-on pour jouer en link à GRID ? | ✅ réponse : GRID est un jeu de windowsloader, pas de linuxloader ; `[Game.grid]` `LINK` = les PC des bornes (jusqu'à 6, la borne 1 en premier, hôte), `CABINET = 0`, pare-feu pour `GRID.exe` ; lié sur les bornes fin octobre (notes de windowsloader) ; la manipulation en jeu pas documentée |
+| 218 | 25/11 | Notifie Image borne pour déployer | ✅ demandé (la -13 étant déjà posée) : le nouveau lanceur de link et les modèles cab3 à cab8 ; posés sur les deux bornes (ancien lanceur sauvegardé) ; Build-Config pas encore à jour, le lanceur prend son repli (LINK_ID = la borne, LINK_CABINETS = 2) ; départ en link prévu vers 14 h, aucune ligne « written » attendue sur cab1/cab2 (leurs réglages sont déjà les bons) |
+| 217 | 25/11 | Commit, pousse et fait la release (LINK_ID) ; faut-il aussi le nombre maximal de cabines pour certains jeux ? | ✅ `43c83c7` et `042b890` poussés ; `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261125-13-njz3-win32.zip` (MinGW) ; vérifiée depuis le zip (LINK_ID écrit à l'identique des modèles cab2 et cab4) ; posée par Image borne sur les deux bornes (accord du propriétaire, la -12 sauvegardée), link pas encore lancé. Le nombre : celui des bornes lancées (`LINK_CABINETS`), pas le maximum du jeu, utilisé par OutRun 2, Hummer, R-Tuned, Dead Heat, Max Heat 3D, Maximum Tune (voir journal) |
 | 216 | 25/11 | (Image borne, demande du propriétaire) Le link de linuxloader au-delà de deux bornes, jusqu'au maximum de chaque jeu : maximum par jeu, clés pour N bornes, où vit l'ID de chaque borne, ce qui casse un link plus petit | ✅ réponses dans `docs/Link-Cabinets.md` ; rien n'était limité à deux dans le loader (seulement le lanceur) ; nouvelles clés `[Network] LINK_ID` et `LINK_CABINETS`, écrites par le loader dans les réglages du jeu (`linkSettings.c`) pour 15 jeux ; vérifié sur 8 jeux (fichiers identiques aux modèles cab2 et aux exemples cab4) ; MinGW et MSVC ; pas commité, pas de release (voir journal) |
 | 215 | 20/11 | (Image borne) Quel réglage d'affichage en super-résolution (1024x384, 1280x480 : pixels 2:1 ; 1280x240 : 4:1 ; 1920x240 : 6:1) pour garder la forme du jeu sur le CRT 4:3 puis doubler en largeur ? | ✅ existe déjà : `ASPECT_RATIO = 4:3` avec `DISPLAY_MODE = BORDERLESS_STRETCH`, le même pour tous les modes, 512x384 compris (jeu 16:9 : 1024x288, 1280x360, 1280x180, 1920x180 avec bandes) ; lu dans `blitPresent`. Posé par Image borne le 20/11 (accord du propriétaire) : `ASPECT_RATIO = 4:3` en 1024x384, 1280x240, 1920x240 et 1280x480 seulement (colonne ASPECT_CHARGEURS de `resolutions.csv`), ORIGINAL ailleurs ; vérifié à l'écran sur les deux bornes en 1024x384 pour les 17 jeux solo : 16:9 en 1024x288 avec bandes, l'image 512x384 doublée, 4:3 plein écran ; 1280x240 et 1920x240 pas encore vus |
 | 214 | 19/11 | Pousse et fait une release. Notifie Image borne pour déployer | ✅ `dev/ffbedition` poussé (`525da3c`) ; `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261119-12-njz3-win32.zip` (MinGW : arrêt du retour de force à la sortie, diagnostic des DLL) ; vérifiée depuis le zip ; posée par Image borne sur les deux bornes (accord de njz3, la -11 sauvegardée) ; essai du volant avec BFF laissé à njz3 (voir journal) |
@@ -245,6 +249,32 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
 | Gaelco Championship Tuning Race | ✅ course, boîte manuelle, FFB, menu Test | son émulé ; joué par vJoy |
 
 ## Journal de développement
+
+### Release 3.0.15 -13 du 25/11 (demande 217)
+- `43c83c7` (LINK_ID et LINK_CABINETS) et `042b890` (NOTES 213 à 216) poussés. Depuis `042b890`, dans un worktree
+  détaché : `version.h` à 3.0.15 avec `RELEASE_SUFFIX "-13"`, MinGW, 55 avertissements. Le scratchpad avait été
+  vidé de ses anciens scripts : `pack_release.py` refait à l'identique.
+- `emulateurs/releases/linuxloader-v3.0.15-ffbedition-20261125-13-njz3-win32.zip`, 18 604 589 octets, SHA-256 du zip
+  `dd1efe1003a173801e07c2d4aaee6fcfbec9d5f84d2d2e5cefe8753abdd763f2`, de `linuxloader.exe`
+  `6420e5d65235c2e6afbd8fa80da86f200a8c66bb8516cf58560798049a6b0088` ; mêmes 20 fichiers que la -12, seul l'exe
+  change.
+- Vérifié depuis le zip : `--version`, `--list-games` identique à la -12 ; à partir des modèles cab1, `LINK_ID=2`
+  écrit exactement les fichiers cab2 (Race TV, Initial D 4 et 5, Dead Heat, Nirin), `LINK_ID=4 LINK_CABINETS=4`
+  exactement ceux d'une quatrième borne (Dead Heat, Nirin) ; Cruis'n Blast et Race TV à 60 i/s. Pas essayé : un
+  link entre PC, les bornes.
+- La -12 des bornes ignore `--set Network.LINK_ID` et `LINK_CABINETS` sans erreur (vérifié : Race TV garde la
+  CABINET ID de cab1) : avec elle, chaque borne doit garder ses propres réglages ; dit à Image borne.
+- Question de njz3 : le nombre de bornes est nécessaire pour OutRun 2 (TOTAL MACHINE), Hummer, R-Tuned, Dead
+  Heat et Max Heat 3D (TOTAL MACHINES, le même partout), Maximum Tune (TotalMachine), Cruis'n Blast (Network On) ;
+  pas pour Race TV, Initial D, Nirin, Gaelco ni Dead Heat Riders (total fixé à 4). C'est le nombre de bornes
+  lancées, jamais le maximum : OutRun 2 attend sans fin au-delà, R-Tuned sans doute aussi.
+- Image borne prévenue (chemin, empreintes, précautions) ; pose décidée par le propriétaire.
+- Retour d'Image borne (25/11, accord du propriétaire) : -13 posée sur les deux bornes, seulement `linuxloader.exe`,
+  dans `Emulators\linuxloader` et `linuxloader LINK` (SHA-256 vérifié) ; la -12 sauvegardée dans
+  `_sauvegardes\linuxloader-3.0.15-12-avant-13-20261125` (empreinte vérifiée). À sa prochaine pose : le nouveau
+  lanceur de link (`LINK_ID`/`LINK_CABINETS` depuis `Utils\set_link.bat`) et `saves_link_cab3` à `cab8`, copies des
+  modèles cab1, posées par Build-Config. Pas encore de départ en link : la ligne « Link: … written to … » sera
+  cherchée au premier.
 
 ### Link à plus de deux bornes (demande 216)
 - Demande d'Image borne pour le propriétaire (exemple : Daytona USA 3 à 8 bornes, côté windowsloader) : chaque jeu à
