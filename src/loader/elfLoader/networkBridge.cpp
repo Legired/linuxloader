@@ -196,6 +196,11 @@ static const char *idServerName(const char *name)
         idResolveServer();
         return idServerHost;
     }
+    // The shop's router: Initial D 5's ALL.Net thread (cALLNetWrapper::thread_startup) resolves tenporouter.loc
+    // first and waits, silently, until it is a 10.x address; only then does it look for naominet.jp and send its
+    // PowerOn. On a cabinet the shop's DNS answers it; here a fixed 10.x address does, as a hosts line would
+    if (strcmp(name, "tenporouter.loc") == 0 || strcmp(name, "bbrouter.loc") == 0)
+        return "10.69.69.254";
     return name;
 }
 
