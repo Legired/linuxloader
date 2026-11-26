@@ -4,9 +4,9 @@
     python -I scripts/windows/pack-release.py PREVIOUS.zip BUILD_DIR NEW.zip
 
 Puts in NEW.zip: linuxloader.exe and lang/ from BUILD_DIR (a release build, its lang/ files with LF line endings),
-README.md from the source (the link's settings among others), and ll-deps/ as the previous release has it (the
-libraries are not built here). Then prints what changed from the previous release and the SHA-256 of the archive and
-of the executable. NEW.zip must not exist yet.
+README.md (the link's settings among others) and RELEASE.txt (the release notes) from the source, and ll-deps/ as
+the previous release has it (the libraries are not built here). Then prints what changed from the previous release and
+the SHA-256 of the archive and of the executable. NEW.zip must not exist yet.
 """
 import hashlib
 import os
@@ -31,6 +31,7 @@ def main():
     with zipfile.ZipFile(previous) as old, zipfile.ZipFile(new, "x", zipfile.ZIP_DEFLATED, compresslevel=9) as out:
         out.write(os.path.join(build, "linuxloader.exe"), "linuxloader.exe")
         out.write(os.path.join(SOURCE, "README.md"), "README.md")
+        out.write(os.path.join(SOURCE, "RELEASE.txt"), "RELEASE.txt")
         for name in sorted(os.listdir(os.path.join(build, "lang"))):
             out.write(os.path.join(build, "lang", name), "lang/" + name)
         for info in old.infolist():
