@@ -42,6 +42,7 @@
 #include "flowControl.h"
 #include "patchNetwork.h"
 #include "../redirections/lanLink.h"
+#include "../redirections/writeDir.h"
 #include "../log/log.h"
 #include <time.h>
 
@@ -319,6 +320,108 @@ static int mt3LinkTotalMachine(void)
         log_warn("Link: AUTO: TOTAL MACHINE %d, this cabinet PCB ID %d", total, lanLinkCabinet() - 1);
     said = total;
     return total;
+}
+
+// Dead Heat's engine (Dead Heat, Maximum Heat 3D), [Game.<short name>] LINK = AUTO: clNet::setPcbId (0 for cabinet 1)
+// and clNet::setTotalMachine given the link's (lanLink.c) whatever the test menu passes; getTotalMachine the
+// cabinets linked now, a cabinet started later joining
+static void (*namcoSetPcbIdOriginal)(void *net, int id);
+static void (*namcoSetTotalMachineOriginal)(void *net, int total);
+
+static void namcoLinkSetPcbId(void *net, int id)
+{
+    if (id != lanLinkCabinet() - 1)
+        log_warn("Link: AUTO: PCB ID %d of the test menu made %d", id, lanLinkCabinet() - 1);
+    namcoSetPcbIdOriginal(net, lanLinkCabinet() - 1);
+}
+
+static void namcoLinkSetTotalMachine(void *net, int total)
+{
+    (void)total;
+    namcoSetTotalMachineOriginal(net, mt3LinkTotalMachine());
+}
+
+static void namcoLinkAuto(size_t setPcbId, size_t setTotalMachine, size_t getTotalMachine)
+{
+    if (getConfig()->lanLink != 1)
+        return;
+    if (!lanLinkStart(4))
+    {
+        log_warn("Link: LINK = AUTO not applied (no network): the test menu decides");
+        return;
+    }
+    namcoSetPcbIdOriginal = trampolineHook((void *)setPcbId, namcoLinkSetPcbId, 0);
+    namcoSetTotalMachineOriginal = trampolineHook((void *)setTotalMachine, namcoLinkSetTotalMachine, 0);
+    detourFunction(getTotalMachine, mt3LinkTotalMachine);
+}
+
+// Gaelco's link settings, [Game.<short name>] LINK = AUTO (redirections/lanLink.c): their switch.bin (both saves,
+// save0 and save1), a 16-byte header (cd ab 34 12, 0, its save count, the sum of the data's signed bytes) then
+// Switch::sw, whose 32-bit fields at the given offsets are set; the sum made again. The number of files changed
+static int gaelcoSwitchSet(const char *const paths[2], const int offsets[], const uint32_t values[], int count)
+{
+    int changed = 0;
+    for (int s = 0; s < 2; s++)
+    {
+        char path[MAX_PATH];
+        ConvertPath(path, paths[s], sizeof(path));
+        FILE *f = writeDirFopen(path, "r+b");
+        if (!f)
+            continue;
+        static unsigned char data[4096];
+        size_t length = fread(data, 1, sizeof(data), f);
+        static const unsigned char magic[4] = {0xcd, 0xab, 0x34, 0x12};
+        int ok = length >= 16 && memcmp(data, magic, 4) == 0;
+        for (int i = 0; i < count && ok; i++)
+            ok = 16 + offsets[i] + 4 <= (int)length;
+        if (ok)
+        {
+            for (int i = 0; i < count; i++)
+                memcpy(data + 16 + offsets[i], &values[i], 4);
+            int32_t sum = 0;
+            for (size_t i = 16; i < length; i++)
+                sum += (signed char)data[i];
+            memcpy(data + 12, &sum, 4);
+            fseek(f, 0, SEEK_SET);
+            fwrite(data, 1, length, f);
+            changed++;
+        }
+        fclose(f);
+    }
+    return changed;
+}
+
+// Tokyo Cop: its mode (+0x28: 1 master, 2 slave) and the master's address (+0x34, as the game keeps it: 90.0.0.232 is
+// 0x5a0000e8), its own at +0x2c; Championship Tuning Race: its link number (+0x5c, 1 to 4, 0 alone)
+static void gaelcoLinkAuto(void)
+{
+    if (getConfig()->lanLink != 1 || (gId != TOKYO_COP && gId != GAELCO_TUNING_RACE))
+        return;
+    if (!lanLinkStart(gId == TOKYO_COP ? 2 : 4))
+    {
+        log_warn("Link: LINK = AUTO not applied (no network): the test menu decides");
+        return;
+    }
+    int k = lanLinkCabinet(), total = lanLinkStartCount(), changed;
+    if (gId == TOKYO_COP)
+    {
+        static const char *const paths[2] = {"/home/save0/switch.bin", "/home/save1/switch.bin"};
+        static const int offsets[3] = {0x28, 0x2c, 0x34};
+        uint32_t values[3] = {total < 2 ? 0u : k == 1 ? 1u : 2u, ntohl(lanLinkAddress(k)), ntohl(lanLinkAddress(1))};
+        changed = gaelcoSwitchSet(paths, offsets, values, 3);
+        log_warn("Link: AUTO: Tokyo Cop %s (%d cabinet(s)), %d switch.bin set", total < 2 ? "alone" : k == 1 ? "master" : "slave", total,
+                 changed);
+    }
+    else
+    {
+        static const char *const paths[2] = {"save0/switch.bin", "save1/switch.bin"};
+        static const int offsets[1] = {0x5c};
+        uint32_t values[1] = {total < 2 ? 0u : (uint32_t)k};
+        changed = gaelcoSwitchSet(paths, offsets, values, 1);
+        log_warn("Link: AUTO: Tuning Race link %u (%d cabinet(s)), %d switch.bin set", values[0], total, changed);
+    }
+    if (!changed)
+        log_warn("Link: AUTO: no switch.bin found to set (the test menu makes it): the test menu decides");
 }
 
 static void mt3RivalFeatureFix(void)
@@ -3251,6 +3354,7 @@ int initPatch()
             detourFunction(0x084BADC8, dhHaspRead);
             detourFunction(0x084BA248, dhHaspDecrypt);
             detourFunction(0x08458500, dhLinkGroupId);
+            namcoLinkAuto(0x08452820, 0x084528D0, 0x08452910); // [Game.deadheat] LINK = AUTO
             patchMemoryFromString(0x0845D9D0, "c3"); // the network object's teardown
             patchMemoryFromString(0x08465C70, "c3"); // the audio object's teardown
             deadHeatIoInstall();                     // the cabinet's I/O and wheel boards
@@ -3329,6 +3433,7 @@ int initPatch()
         case GAELCO_TUNING_RACE:
         {
             gaelcoIoInstall(); // their interface board, reached through Gaelco's system calls
+            gaelcoLinkAuto();  // [Game.tokyocop] / [Game.gaelcotuning] LINK = AUTO
         }
         break;
         case CRUISN_BLAST:
@@ -3344,6 +3449,7 @@ int initPatch()
             detourFunction(0x085939E8, dhHaspRead);
             detourFunction(0x08592E68, dhHaspDecrypt);
             detourFunction(0x08530EF0, dhLinkGroupId);
+            namcoLinkAuto(0x0852B0D0, 0x0852B180, 0x0852B1C0); // [Game.maxheat3d] LINK = AUTO
             patchMemoryFromString(0x08536480, "c3"); // the network object's teardown
             patchMemoryFromString(0x0853E830, "c3"); // the audio object's teardown
             deadHeatIoInstall();
@@ -3382,6 +3488,12 @@ int initPatch()
             // patchMemoryFromString(0x0817f8e5, "ebc5");
 
             // Network
+            if (rtunedLinkAuto()) // [Game.r-tuned] LINK = AUTO: the SRAM's link settings and addresses the link's
+            {
+                if (rtunedGetCabs() > 1)
+                    detourFunction(0x08051088, rtunedBind);
+                break;
+            }
             rtunedGetLinkIdandCabs();
             if (rtunedGetCabs() == 1)
                 break;

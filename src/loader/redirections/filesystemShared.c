@@ -104,6 +104,15 @@ static void findLinuxRoot(void)
             DWORD attributes = GetFileAttributesA(probe);
             image = attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
         }
+        // An image copied with its home only (Tokyo Cop's: home\joc2001\joc2001\salidas, home\save0 and save1): the
+        // folder whose home holds the game's
+        if (!image)
+        {
+            char home[MAX_PATH], game[MAX_PATH];
+            snprintf(home, sizeof(home), "%s\\home\\", dir);
+            image = (writeDirGameFolder(game, sizeof(game)) || _getcwd(game, sizeof(game))) &&
+                    _strnicmp(game, home, strlen(home)) == 0;
+        }
         if (image)
         {
             strncpy(s_linuxRoot, dir, sizeof(s_linuxRoot) - 1);
@@ -1478,6 +1487,8 @@ static void namcoLinkAddress(char *address, size_t size)
         name = "Dead Heat Riders", total = (low - 1) / 10;
     else
         return;
+    if (lanLinkCabinet()) // LINK = AUTO: on the link even alone for now, the others joining when they start
+        total = 2;
     if (sharedLocalLinkAddress() || total < 2 || !sharedLanAddress(&lan, &mask) || ((ntohl(lan) ^ game) & 0xFFFFFF00) == 0)
         return;
     game = (ntohl(lan) & 0xFFFFFF00) | (game & 0xFF);

@@ -3456,5 +3456,34 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
   3, PCB ID 0/1/2, le jeu démarre. Pas essayé entre deux bornes (les copies d'un PC ont la même adresse, le lien du
   jeu ne peut pas s'y faire) ; le pare-feu doit laisser passer UDP 50766 pour linuxloader.exe.
 
+- Dead Heat et Maximum Heat 3D (même moteur, ELF avec symboles `clNet`) : `[Game.deadheat]` / `[Game.maxheat3d]`
+  LINK = AUTO. `clNet::setPcbId` (0 pour la borne 1, borné 0..3) et `clNet::setTotalMachine` (borné à 4) reçoivent
+  ceux du lien quoi que passe le menu de test (`trampolineHook`), `clNet::getTotalMachine` rend les bornes liées
+  maintenant ; l'adresse de Maximum Heat 3D va dans le réseau du PC même seul (`namcoLinkAddress`). Ici : borne 1
+  et 2 trouvées, puis le jeu s'arrête sur son contrôle de processeur Intel (« not built to run on the processor »,
+  ce PC), comme sans AUTO : pas vu en jeu.
+
+- Fenêtre de lancement (choix du propriétaire, 05/12) : l'écoute du début dure jusqu'à LINK_WAIT (10 s par défaut)
+  après le démarrage de la première borne encore en train de choisir (âge dans les messages) ; toutes les bornes
+  lancées dans la fenêtre choisissent ensemble et connaissent leur nombre (`lanLinkStartCount`), une borne lancée
+  quand les autres jouent attend 1,5 s. `lanLinkAddress(k)` donne l'adresse de la borne k. Essayé ici : deuxième
+  copie lancée 3 à 4 s après la première, les deux choisissent au même moment, total 2.
+- R-Tuned : sa SRAM (dossier d'écriture) prend LINK ID et nombre de bornes du lien (CRC refait, bloc recopié en
+  0x1c000), les adresses `rtunedIPs` celles des bornes trouvées. Ici, 2 copies : SRAM 1/2 et 2/2, le jeu démarre.
+  Sans SRAM (premier lancement), rien n'est changé : le jeu la fait, l'AUTO vaut au lancement suivant.
+- Tokyo Cop et Tuning Race : leurs `switch.bin` (save0 et save1, somme refaite). Tokyo Cop : maître (borne 1) ou
+  esclave, adresse du maître en +0x34, la sienne en +0x2c, 2 bornes au plus. Tuning Race : numéro de link en +0x5c,
+  `save0|1/switch.bin` relatifs au dossier du jeu. La copie de Tokyo Cop de la bibliothèque n'a que `home` : la
+  racine de l'image n'était pas reconnue (il faut `home`, `etc`, `lib`, `bin`), le jeu ne trouvait pas ses
+  `switch.bin` (« ERROR: Unable to open file! », aussi sans AUTO). La racine est maintenant aussi le dossier dont
+  `home` contient le jeu. Ici, 2 copies de Tokyo Cop : maître et esclave, le jeu démarre. Tuning Race plante ici
+  peu après le démarrage avec ou sans AUTO (accès mémoire, pas cherché) : `switch.bin` écrits, pas vu en jeu.
+- Cruis'n Blast : ses réglages `networked` (1) et `machineID` (numéro - 1) écrits comme le jeu les sauve (trois
+  copies, 0x14, SHA-1 du texte avec son zéro final par CryptoAPI, longueur, texte) ; son link trouve ensuite les
+  autres, une borne lancée plus tard aussi. Ici : fichiers lus par le jeu (« Network adjustment is on »), la
+  seconde copie s'arrête sur « Net_Init failed » (même port UDP 46500 sur un seul PC, attendu).
+- Pas encore : OutRun 2, Hummer, Race TV (numéro de borne dans l'EEPROM ou la SRAM, emplacement à trouver dans
+  chaque jeu ; OutRun 2 veut en plus des adresses qui se suivent).
+
 ## Diagnostic temporaire
 Tout retiré le 19/10 (hooks SRTV, captures BMP, journal des trames, aides de test du picker).

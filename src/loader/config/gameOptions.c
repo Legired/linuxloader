@@ -105,6 +105,13 @@ static bool maximumHeat3d(void)
     return crc() == MAXIMUM_HEAT_3D;
 }
 
+// [Game.<short name>] LINK = AUTO (redirections/lanLink.c): the games whose cabinet number is taken from it
+static bool lanLinkGame(void)
+{
+    return maximumTune3() || crc() == DEAD_HEAT_US || crc() == MAXIMUM_HEAT_3D || crc() == R_TUNED_SBQW ||
+           crc() == TOKYO_COP || crc() == GAELCO_TUNING_RACE || crc() == CRUISN_BLAST;
+}
+
 bool gameHasCamera(void)
 {
     return crc() == DEAD_HEAT_US || crc() == MAXIMUM_HEAT_3D;
@@ -127,11 +134,13 @@ const GameOption gameOptionTable[] = {
      GAME_OPTION_SWITCH, FIELD(noCardReader), false, NULL, NULL, 0, 1, true, maximumTune3},
     {"LINK", "Link between cabinets",
      "AUTO: the cabinets that start the game find each other on the network (UDP 50766), the first started is cabinet "
-     "1; each one's PCB ID and TOTAL MACHINE are taken from it, whatever the test menu says. OFF: the test menu "
-     "decides.",
-     GAME_OPTION_CHOICE, FIELD(lanLink), false, lanLinkModes, lanLinkLabels, 0, 1, true, maximumTune3},
-    {"LINK_WAIT", "Link: listening at the start (ms)", "LINK = AUTO: how long the other cabinets are listened for.",
-     GAME_OPTION_RANGE, FIELD(lanLinkWait), false, NULL, NULL, 500, 30000, true, maximumTune3},
+     "1; each one's link settings (PCB ID, number of cabinets) are taken from it, whatever the test menu says. OFF: "
+     "the test menu decides.",
+     GAME_OPTION_CHOICE, FIELD(lanLink), false, lanLinkModes, lanLinkLabels, 0, 1, true, lanLinkGame},
+    {"LINK_WAIT", "Link: launch window (ms)",
+     "LINK = AUTO: the cabinets started within this time of the first one play together; one started later joins "
+     "only the games that take a cabinet arriving late (Maximum Tune 3, Dead Heat).",
+     GAME_OPTION_RANGE, FIELD(lanLinkWait), false, NULL, NULL, 500, 30000, true, lanLinkGame},
     {"STEREO_3D", N_("Stereoscopic 3D"),
      N_("For the cabinet's 3D monitor: each eye's picture on every other line. Unticked, the game is drawn in 2D, as "
         "on an ordinary screen."),

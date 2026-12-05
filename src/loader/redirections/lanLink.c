@@ -1,6 +1,6 @@
 // The cabinets of a link found on the network (lanLink.h), as windowsloader's LINK = AUTO: "LLLINK1 <game> <tag>
 // <number> <chosen>" broadcast on UDP 50766 to the PC's network (sharedLanAddress), a random tag telling the copies
-// apart. Choosing: heard for LINK_WAIT ms, then the smallest free number (taken: the numbers the others chose; the
+// apart. Choosing: heard until LINK_WAIT ms after the first of them started (windowEnd), then the smallest free number (taken: the numbers the others chose; the
 // cabinets choosing at the same time take the free ones in the order they started, then of their address and tag), kept when no cabinet
 // before it in that order says the same in the next 600 ms. Then said every 500 ms while the game runs, and the
 // others' heard (lanLinkCount)
@@ -33,7 +33,7 @@ static uint32_t linkMine, linkBroadcast;
 static unsigned linkTag;
 static DWORD linkStarted;
 static char linkGame[64];
-static int linkNumber, linkMaximum;
+static int linkNumber, linkMaximum, linkStartCount;
 static LanPeer peers[LAN_LINK_PEERS];
 static int peerCount;
 static SRWLOCK peerLock = SRWLOCK_INIT;
@@ -116,6 +116,26 @@ static int before(int i)
     return a != b ? a < b : peers[i].tag < linkTag;
 }
 
+// The end of the listening at the start: LINK_WAIT after the first cabinet started of those still choosing, so that
+// all the cabinets started within it choose at the same time, each one knowing them all (the games that read the
+// number of cabinets once). A cabinet started when the others have chosen (a link already playing): 1.5 s
+static DWORD windowEnd(DWORD wait)
+{
+    DWORD first = linkStarted;
+    int playing = 0;
+    for (int i = 0; i < peerCount; i++)
+    {
+        if (!alive(i))
+            continue;
+        if (peers[i].chosen)
+            playing = 1;
+        else if ((int)(peers[i].started - first) < 0)
+            first = peers[i].started;
+    }
+    DWORD end = playing ? linkStarted + 1500 : first + wait;
+    return (int)(end - (linkStarted + 1000)) < 0 ? linkStarted + 1000 : end;
+}
+
 static int choose(void)
 {
     int taken[LAN_LINK_PEERS + 2] = {0}, rank = 0;
@@ -181,17 +201,17 @@ int lanLinkStart(int maximum)
     linkTag = (unsigned)(counter.LowPart ^ GetCurrentProcessId() << 16 ^ GetTickCount() * 2654435761u);
     int wait = getConfig()->lanLinkWait;
     if (wait < 500 || wait > 30000)
-        wait = 2500;
+        wait = 10000;
     struct in_addr mine = {0};
     mine.s_addr = linkMine;
-    log_warn("Link: LINK = AUTO on %s, UDP %d: the cabinets running %s listened for %d ms (up to %d)", inet_ntoa(mine),
+    log_warn("Link: LINK = AUTO on %s, UDP %d: the cabinets running %s started within %d ms of the first (up to %d)", inet_ntoa(mine),
              LAN_LINK_PORT, linkGame, wait, linkMaximum);
 
-    DWORD start = GetTickCount(), said = 0;
+    DWORD said = 0, again = 0;
     int number = 0;
     for (int round = 0; round < 4; round++)
     {
-        while (GetTickCount() - start < (DWORD)wait)
+        while (round ? GetTickCount() - again < 300 : (int)(GetTickCount() - windowEnd((DWORD)wait)) < 0)
         {
             if (GetTickCount() - said >= 250)
             {
@@ -218,7 +238,7 @@ int lanLinkStart(int maximum)
             break;
         log_warn("Link: cabinet %d taken at the same time by another, chosen again", number);
         number = 0;
-        start = GetTickCount() - (DWORD)wait + 300;
+        again = GetTickCount();
     }
     if (!number)
     {
@@ -226,6 +246,7 @@ int lanLinkStart(int maximum)
         return 0;
     }
     linkNumber = number;
+    linkStartCount = lanLinkCount();
     char line[300];
     int at = snprintf(line, sizeof(line), "Link: AUTO: this cabinet is %d (%s)", number, inet_ntoa(mine));
     int others = 0;
@@ -242,6 +263,24 @@ int lanLinkStart(int maximum)
     if (thread)
         CloseHandle(thread);
     return number;
+}
+
+int lanLinkStartCount(void)
+{
+    return linkStartCount;
+}
+
+uint32_t lanLinkAddress(int number)
+{
+    if (number == linkNumber)
+        return linkMine;
+    uint32_t address = 0;
+    AcquireSRWLockShared(&peerLock);
+    for (int i = 0; i < peerCount; i++)
+        if (alive(i) && peers[i].chosen && peers[i].number == number)
+            address = peers[i].ip;
+    ReleaseSRWLockShared(&peerLock);
+    return address;
 }
 
 int lanLinkCabinet(void)
