@@ -3482,8 +3482,24 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
   copies, 0x14, SHA-1 du texte avec son zéro final par CryptoAPI, longueur, texte) ; son link trouve ensuite les
   autres, une borne lancée plus tard aussi. Ici : fichiers lus par le jeu (« Network adjustment is on »), la
   seconde copie s'arrête sur « Net_Init failed » (même port UDP 46500 sur un seul PC, attendu).
-- Pas encore : OutRun 2, Hummer, Race TV (numéro de borne dans l'EEPROM ou la SRAM, emplacement à trouver dans
-  chaque jeu ; OutRun 2 veut en plus des adresses qui se suivent).
+- Hummer Extreme (SBST) : `clSqAppConf::setTotalMachine` (0x8159214) détourné. Il met LINK ID = numéro - 1
+  (`clSqAppConf` +8 et sauvegarde +0x50), TOTAL MACHINE = bornes lancées dans la fenêtre (+0xc, sauvegarde +0x54) et
+  le drapeau link (+4). Sa table de quatre adresses (0x9C2FE90) prend celles des bornes trouvées. Son eth0 est
+  l'adresse de la borne. Ici, 2 copies : LINK ID 1 et 2, TOTAL 2, les deux démarrent.
+- Sega Race TV : `CGameAssignSetting::GetCabinetID` (0x8178850, seul lecteur du CABINET ID, scène de connexion)
+  rend numéro - 1 (0 MAIN, 1 à 3 SUB), ou 4 (Stand Alone) pour une borne lancée seule. Le réglage du menu de test
+  n'est pas touché. `inet_addr` change 192.168.49.k (l'adresse du CABINET ID k - 1) en l'adresse de la borne k ;
+  eth0 et `GetLanParam` prennent celle de la borne. Ici, 2 copies : MAIN et SUB, les deux démarrent ; la recherche
+  du MAIN n'est pas vue (un seul PC).
+- OutRun 2 SP SDX Rev A : `asgGetLinkId` et `asgGetTotalMachine` (0x80598c2, 0x80598d6) rendent le numéro et les
+  bornes lancées dans la fenêtre (1 seul : pas de link). Trampoline sur `nlCbPrepare` (0x8107924) :
+  - l'adresse et le masque passés au jeu (ceux de l'EEPROM) deviennent ceux du PC, pour son broadcast ;
+  - après l'appel, la table des adresses des nœuds (0x8670c70, textes en 0x8670c80) prend celles des bornes
+    trouvées. Le jeu les calculait « adresse - LINK ID + n », et `recvThread` reconnaît chaque nœud à l'adresse
+    source : les PC n'ont donc plus besoin d'adresses qui se suivent.
+
+  Ici, 2 copies : LINK ID 1 et 2, TOTAL 2, « network ready » nœud 1 et 2 sur 2. Pas la Rev 0 (`OUTRUN_2_SP_SDX_SBMB`,
+  autres adresses).
 
 ## Diagnostic temporaire
 Tout retiré le 19/10 (hooks SRTV, captures BMP, journal des trames, aides de test du picker).

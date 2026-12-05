@@ -440,6 +440,14 @@ in_addr_t inet_addr(const char *cp)
 {
     in_addr_t (*_inet_addr)(const char *cp) = dlsym(RTLD_NEXT, "inet_addr");
 
+    // SEGA Race TV with LINK = AUTO: cabinet ID n's address, 192.168.49.<n + 1>, is the address of the link's cabinet n + 1
+    if (gId == SEGA_RACE_TV_SBPF && lanLinkCabinet())
+    {
+        int k = 0;
+        char end = 0;
+        if (sscanf(cp, "192.168.49.%d%c", &k, &end) == 1 && k >= 1 && k <= 4 && lanLinkAddress(k))
+            return lanLinkAddress(k);
+    }
     if (getConfig()->enableNetworkPatches)
     {
         if (gId == TOO_SPICY_SBMV)

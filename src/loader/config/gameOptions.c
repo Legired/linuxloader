@@ -109,7 +109,8 @@ static bool maximumHeat3d(void)
 static bool lanLinkGame(void)
 {
     return maximumTune3() || crc() == DEAD_HEAT_US || crc() == MAXIMUM_HEAT_3D || crc() == R_TUNED_SBQW ||
-           crc() == TOKYO_COP || crc() == GAELCO_TUNING_RACE || crc() == CRUISN_BLAST;
+           crc() == TOKYO_COP || crc() == GAELCO_TUNING_RACE || crc() == CRUISN_BLAST ||
+           crc() == HUMMER_EXTREME_SBST || crc() == SEGA_RACE_TV_SBPF || crc() == OUTRUN_2_SP_SDX_SBMB_REVA;
 }
 
 bool gameHasCamera(void)

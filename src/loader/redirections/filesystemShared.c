@@ -1537,6 +1537,12 @@ static bool isLocalAddress(const char *address)
 const char *sharedSrtvAddress(void)
 {
     static char address[16] = "";
+    if (!address[0] && lanLinkCabinet()) // LINK = AUTO: this cabinet's address on the link
+    {
+        struct in_addr a;
+        a.s_addr = lanLinkAddress(lanLinkCabinet());
+        snprintf(address, sizeof(address), "%s", inet_ntoa(a));
+    }
     if (!address[0])
     {
         snprintf(address, sizeof(address), "%s", getConfig()->srtvIP[0] ? getConfig()->srtvIP : "127.0.0.1");
@@ -1577,6 +1583,15 @@ static const char *linkAddress(void)
     {
         snprintf(address, sizeof(address), "%s", config->localLinkIP);
         log_warn("Link on one PC: this copy's address is %s (LOCAL_LINK_ADDRESS)", address);
+        return address;
+    }
+    // LINK = AUTO (lanLink.c) for OutRun 2 and Hummer: this cabinet's address on the link
+    if (lanLinkCabinet() && (gGrp == GROUP_OUTRUN || gGrp == GROUP_HUMMER))
+    {
+        struct in_addr a;
+        a.s_addr = lanLinkAddress(lanLinkCabinet());
+        snprintf(address, sizeof(address), "%s", inet_ntoa(a));
+        log_warn("Link: this cabinet's address is %s (LINK = AUTO)", address);
         return address;
     }
     if (!config->enableNetworkPatches)
@@ -1643,7 +1658,7 @@ static const char *eth0Address(void)
     // The link on one PC: this copy's address, before the one a Namco game sets (its peers are in that /24)
     if (localLinkConfigured() && linkAddress())
         return linkAddress();
-    if (getConfig()->crc32 == SEGA_RACE_TV_SBPF && strcmp(getConfig()->srtvIP, "") != 0)
+    if (getConfig()->crc32 == SEGA_RACE_TV_SBPF && (strcmp(getConfig()->srtvIP, "") != 0 || lanLinkCabinet()))
         return sharedSrtvAddress();
     cruisnBlastLanAddress();
     if (eth0Set[0])

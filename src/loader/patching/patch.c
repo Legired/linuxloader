@@ -424,6 +424,131 @@ static void gaelcoLinkAuto(void)
         log_warn("Link: AUTO: no switch.bin found to set (the test menu makes it): the test menu decides");
 }
 
+// Hummer Extreme (DVP-0079), [Game.hummer-ext] LINK = AUTO (redirections/lanLink.c): InitCall1 copies its backup's
+// LINK ID (clBackup +0x50, 0 for the first cabinet) to clSqAppConf +8, then calls clSqAppConf::setTotalMachine(this,
+// its backup's TOTAL MACHINE, +0x54), which sets +0xc and the linked flag (+4, TOTAL above 1). Replaced: the link's
+// number - 1 and the cabinets started within the launch window, in clSqAppConf and in the backup; its four
+// addresses (IP_CAB1 to 4) the cabinets found
+static void hummerLinkSetTotalMachine(uint8_t *conf, int total)
+{
+    (void)total;
+    int id = lanLinkCabinet() - 1, count = lanLinkStartCount();
+    *(int *)(conf + 8) = id;
+    *(int *)(conf + 0xc) = count;
+    conf[4] = count > 1;
+    uint8_t *backup = *(uint8_t **)0x0a55dcd8;
+    if (backup)
+    {
+        *(int *)(backup + 0x50) = id;
+        *(int *)(backup + 0x54) = count;
+    }
+    log_warn("Link: AUTO: Hummer's LINK ID %d, TOTAL MACHINE %d", id + 1, count);
+}
+
+static void hummerLinkAuto(size_t addresses)
+{
+    static char text[4][16];
+    if (getConfig()->lanLink != 1)
+        return;
+    if (!lanLinkStart(4))
+    {
+        log_warn("Link: LINK = AUTO not applied (no network): the test menu decides");
+        return;
+    }
+    for (int k = 1; k <= 4; k++)
+    {
+        struct in_addr a;
+        a.s_addr = lanLinkAddress(k);
+        if (!a.s_addr)
+            continue;
+        snprintf(text[k - 1], sizeof(text[k - 1]), "%s", inet_ntoa(a));
+        setVariable(addresses + 4 * (k - 1), (size_t)(void *)text[k - 1]);
+    }
+    detourFunction(0x08159214, hummerLinkSetTotalMachine);
+}
+
+// SEGA Race TV, [Game.srtv] LINK = AUTO (redirections/lanLink.c): its connection scene takes its cabinet ID (0 the
+// MAIN, 1 to 3 the SUBs, 4 Stand Alone) from CGameAssignSetting::GetCabinetID only, then sets its address to
+// 192.168.49.<ID + 1> (inet_addr, patchNetwork.c, turns 192.168.49.k into cabinet k's). Replaced: the link's number
+// - 1, Stand Alone when this cabinet started alone; the test menu's setting stays as saved
+static int srtvLinkCabinetId(void)
+{
+    return lanLinkStartCount() > 1 ? lanLinkCabinet() - 1 : 4;
+}
+
+static void srtvLinkAuto(void)
+{
+    if (getConfig()->lanLink != 1)
+        return;
+    if (!lanLinkStart(4))
+    {
+        log_warn("Link: LINK = AUTO not applied (no network): the test menu decides");
+        return;
+    }
+    detourFunction(0x08178850, srtvLinkCabinetId);
+    if (lanLinkStartCount() > 1)
+        log_warn("Link: AUTO: Race TV's cabinet ID %d (%s)", lanLinkCabinet(), lanLinkCabinet() == 1 ? "MAIN" : "SUB");
+    else
+        log_warn("Link: AUTO: Race TV alone, Stand Alone");
+}
+
+// OutRun 2 SP SDX Rev A, [Game.or2sp] LINK = AUTO (redirections/lanLink.c): InitNetwork reads its LINK ID and TOTAL
+// MACHINE from asgGetLinkId and asgGetTotalMachine (the test menu's GAME ASSIGNMENTS), replaced by the link's number
+// and the cabinets started within the launch window (alone: 1, no link). nlCbPrepare takes this cabinet's address and
+// netmask (the EEPROM's) for its broadcast, and makes the other cabinets' addresses from its own (address - LINK ID +
+// n, 0x8670c70 and their text at 0x8670c80), which recvThread compares with each datagram's source: the address and
+// netmask become this PC's, the table the cabinets found, whatever their addresses
+static int (*or2NlCbPrepareOriginal)(uint8_t *stat);
+
+static int or2LinkId(void)
+{
+    return lanLinkStartCount() > 1 ? lanLinkCabinet() : 1;
+}
+
+static int or2LinkTotalMachine(void)
+{
+    return lanLinkStartCount() > 1 ? lanLinkStartCount() : 1;
+}
+
+static int or2LinkPrepare(uint8_t *stat)
+{
+    uint32_t lan = lanLinkAddress(lanLinkCabinet()), mask = 0, unused;
+    if (!sharedLanAddress(&unused, &mask))
+        mask = htonl(0xffffff00);
+    struct in_addr a;
+    a.s_addr = lan;
+    snprintf((char *)stat + 0x28, 16, "%s", inet_ntoa(a));
+    a.s_addr = mask;
+    snprintf((char *)stat + 0x38, 16, "%s", inet_ntoa(a));
+    int ok = or2NlCbPrepareOriginal(stat);
+    int total = *(int *)(stat + 4);
+    for (int i = 0; ok && i < total && i < 4; i++)
+    {
+        a.s_addr = lanLinkAddress(i + 1);
+        if (!a.s_addr)
+            continue;
+        ((uint32_t *)0x08670c70)[i] = a.s_addr;
+        snprintf((char *)0x08670c80 + 16 * i, 16, "%s", inet_ntoa(a));
+    }
+    log_warn("Link: AUTO: OutRun 2's network, %s node %d of %d", ok ? "ready" : "refused", *(int *)(stat + 8) + 1, total);
+    return ok;
+}
+
+static void or2LinkAuto(void)
+{
+    if (getConfig()->lanLink != 1)
+        return;
+    if (!lanLinkStart(4))
+    {
+        log_warn("Link: LINK = AUTO not applied (no network): the test menu decides");
+        return;
+    }
+    detourFunction(0x080598c2, or2LinkId);
+    detourFunction(0x080598d6, or2LinkTotalMachine);
+    or2NlCbPrepareOriginal = trampolineHook((void *)0x08107924, or2LinkPrepare, 0);
+    log_warn("Link: AUTO: OutRun 2's LINK ID %d, TOTAL MACHINE %d", or2LinkId(), or2LinkTotalMachine());
+}
+
 static void mt3RivalFeatureFix(void)
 {
     const uint8_t *function = findStaticFnAddr("_ZN2yt13CConfigLoader20GetStoryRivalFeatureEPKc10ECharacteri");
@@ -1376,6 +1501,7 @@ int initPatch()
 
             // Set IPs
             hummerSetIPs(0x09c2fe90);
+            hummerLinkAuto(0x09c2fe90); // [Game.hummer-ext] LINK = AUTO
 
             // Forces FFB command output
             if (getConfig()->emulateDriveboard)
@@ -3081,6 +3207,7 @@ int initPatch()
                 detourFunction(0x0804d0a8, gl_BeginOcclusionQueryNV);  // Replaces glBeginOcclusionQueryNV
             }
             detourFunction(0x0804d148, or2snprintf); // Fixes a bug in snprintf libc 2.39??
+            or2LinkAuto();                           // [Game.or2sp] LINK = AUTO
 
             // Only apply these patches if skipOutrunCabinetCheck is enabled, for a cabinet without a drive board. The
             // emulated board passes the checks: skipping the steering wheel's as well left the wheel without force
@@ -3565,6 +3692,7 @@ int initPatch()
             detourFunction(0x084d4485, amDipswGetData);
             patchMemoryFromString(0x0804edb2, "9090909090"); //__intel_new_proc_init_P
             detourFunction(0x08178e6c, stubRetOne);          // _ZN7am_ctrl18SetNetworkAddrEth0Ejj.
+            srtvLinkAuto();                                  // [Game.srtv] LINK = AUTO
 
             detourFunction(0x0804e594, gl_XGetProcAddressARB);
             srtvElfShaderPatcher();
