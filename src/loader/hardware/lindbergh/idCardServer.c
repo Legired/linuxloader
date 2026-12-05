@@ -384,6 +384,32 @@ void idCardServerInit(void)
         log_warn("ID card server: %s:%d did not answer (%d), playing with the copy kept here", host, port, status);
 }
 
+int arcServerRequest(const char *method, const char *path, const uint8_t *body, int bodyLen, uint8_t *out,
+                     int outMax, int *outLen)
+{
+    if (outLen)
+        *outLen = 0;
+    if (!host[0])
+    {
+        // Not an Initial D card: the server taken from the settings here
+        EmulatorConfig *config = getConfig();
+        if (config->arcServer[0] == '\0')
+            return -1;
+        strncpy(host, config->arcServer, sizeof(host) - 1);
+        char *colon = strrchr(host, ':');
+        if (colon)
+        {
+            *colon = '\0';
+            port = atoi(colon + 1);
+        }
+#ifdef _WIN32
+        WSADATA wsa;
+        WSAStartup(MAKEWORD(2, 2), &wsa);
+#endif
+    }
+    return httpRequest(method, path, body, bodyLen, out, outMax, outLen);
+}
+
 void idCardServerOpened(FILE *file, const char *path, const char *mode)
 {
     (void)path;

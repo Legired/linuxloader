@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 
 // Initial D 4 and 5 cards kept on ArcServer ([Cards] ARCSERVER and AIME_ACCESS_CODE). The game runs with its own file
@@ -20,6 +21,11 @@ extern "C"
     void idCardServerOpened(FILE *file, const char *path, const char *mode);
     // sharedFclose, after the file is closed
     void idCardServerClosed(FILE *file);
+
+    // One HTTP request to [Cards] ARCSERVER for another game's card (Maximum Tune 3's, n2CardPrinter.c): the status,
+    // -1 when the server is not set or did not answer; the answer's body in out (*outLen bytes, at most outMax)
+    int arcServerRequest(const char *method, const char *path, const uint8_t *body, int bodyLen, uint8_t *out,
+                         int outMax, int *outLen);
 
 #ifdef __cplusplus
 }
