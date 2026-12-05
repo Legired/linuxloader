@@ -16,6 +16,7 @@
 #include <stdarg.h>
 #include <unistd.h>
 #include "../config/config.h"
+#include "lanLink.h"
 #include "../mainShared.h"
 #include "../hardware/lindbergh/baseBoard.h"
 #include "../hardware/lindbergh/pciData.h"
@@ -1657,6 +1658,8 @@ static bool maximumTuneLinked(void)
 {
     if ((gId != WANGAN_MIDNIGHT_MT3 && gId != WANGAN_MIDNIGHT_MT3DX) || eth0Set[0] || sharedLocalLinkAddress())
         return false;
+    if (lanLinkCabinet()) // [Game.mt3] LINK = AUTO: on the link (lanLink.c), the others joining when they start
+        return true;
     FILE *file =
         writeDirFopen(gId == WANGAN_MIDNIGHT_MT3DX ? "tmp\\data\\etc\\testmode.lua" : "tmp\\data\\testmode.lua", "r");
     if (!file)

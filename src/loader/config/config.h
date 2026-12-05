@@ -415,6 +415,8 @@ typedef struct
     int gsevoCrosshairAlwaysOn;
     int gsevoCrosshairAlwaysOff;
     int noCardReader; // Maximum Tune 3: played as with CARD R/W OFF (its card reader-printer is not emulated)
+    int lanLink;      // Maximum Tune 3: [Game.mt3] LINK, 0 OFF (its test menu decides), 1 AUTO (lanLink.cpp)
+    int lanLinkWait;  // LINK = AUTO: how long the other cabinets are listened for at the start, in ms
     // Dead Heat and Maximum Heat 3D's camera, [Game.<short name>] CAMERA: AUTO (the PC's first camera, else the still
     // picture), PICTURE (always the still picture), OFF (no camera, as before), or a camera's name; CAMERA_PICTURE: the
     // still picture, a JPG or PNG (none: black)

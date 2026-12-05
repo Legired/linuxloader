@@ -41,6 +41,7 @@
 #include "../graphics/admBridge.h"
 #include "flowControl.h"
 #include "patchNetwork.h"
+#include "../redirections/lanLink.h"
 #include "../log/log.h"
 #include <time.h>
 
@@ -303,6 +304,23 @@ static void idFeedbackInstall(void)
 // values there; here it holds the loader's leftovers (pointers read as floats): the rival starts at 1e12, the race
 // thread loops on a NaN odometer (Maximum Tune 3, MSVC) or crashes in the movie (3DX+). The failed read now keeps
 // the zeros the function begins with, as a found "StartConfig" would have overwritten.
+// [Game.mt3] LINK = AUTO: clTestMode::getPcbId (0 for cabinet 1, the field the test menu sets) and
+// clTestMode::getTotalMachine (the cabinets linked now) from the link found on the network (lanLink.c)
+static int mt3LinkPcbId(void)
+{
+    return lanLinkCabinet() - 1;
+}
+
+static int mt3LinkTotalMachine(void)
+{
+    static int said;
+    int total = lanLinkCount();
+    if (total != said)
+        log_warn("Link: AUTO: TOTAL MACHINE %d, this cabinet PCB ID %d", total, lanLinkCabinet() - 1);
+    said = total;
+    return total;
+}
+
 static void mt3RivalFeatureFix(void)
 {
     const uint8_t *function = findStaticFnAddr("_ZN2yt13CConfigLoader20GetStoryRivalFeatureEPKc10ECharacteri");
@@ -3282,6 +3300,17 @@ int initPatch()
                 detourFunction((size_t)noCardDevice, stubRetOne);
             if (getConfig()->noCardReader && enableCardDevice)
                 detourFunction((size_t)enableCardDevice, stubRetZero);
+            // [Game.mt3] LINK = AUTO: the cabinets found on the network (lanLink.c), the first started is 1; PCB ID
+            // (0 for cabinet 1) and TOTAL MACHINE taken from them whatever the test menu says
+            void *pcbId = findStaticFnAddr("_ZNK10clTestMode8getPcbIdEv");
+            void *totalMachine = findStaticFnAddr("_ZNK10clTestMode15getTotalMachineEv");
+            if (getConfig()->lanLink == 1 && pcbId && totalMachine && lanLinkStart(4))
+            {
+                detourFunction((size_t)pcbId, mt3LinkPcbId);
+                detourFunction((size_t)totalMachine, mt3LinkTotalMachine);
+            }
+            else if (getConfig()->lanLink == 1)
+                log_warn("Link: LINK = AUTO not applied (clTestMode not found or no network): the test menu decides");
             // Maximum Tune 3DX+: its data/config.lua says JAMMA = FALSE (the keyboard instead of the N2 board): the
             // board's branch taken whatever it says, in clMain::init and both clMain::clMain
             if (gId == WANGAN_MIDNIGHT_MT3DX)

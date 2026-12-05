@@ -3441,5 +3441,20 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
   la pause puis rétablis (journal vJoy). Hummer (`-c hummer.ini`) : pause et reprise, sinus `85` à 203 s.
 - Une première capture lisait le FBO (l'image du jeu seule) et faisait croire la fenêtre absente.
 
+### Maximum Tune 3 / 3DX+ : LINK = AUTO (05/12)
+- `[Game.mt3]` / `[Game.mt3dx]` `LINK` : `OFF` (le menu de test décide, comme avant) ou `AUTO` ; `LINK_WAIT` (ms,
+  2500 par défaut). Le lanceur SOLO/LAN passe `--set Game.LINK=AUTO`.
+- `redirections/lanLink.c` : comme le LINK = AUTO de windowsloader. Broadcast UDP 50766 (le jeu prend 50765) sur le
+  réseau de `sharedLanAddress`, message `LLLINK1 <jeu> <tag> <numéro> <choisi> <âge>`. Écoute LINK_WAIT ms, puis le
+  plus petit numéro libre ; les bornes qui choisissent en même temps sont départagées par l'ordre de démarrage
+  (l'âge, à 300 ms près), puis l'adresse, puis le tag ; conflit vérifié 600 ms (4 essais). Ensuite annonce toutes
+  les 500 ms ; une borne qui se tait 5 s n'est plus comptée.
+- `patch.c` : `clTestMode::getPcbId` rend numéro - 1, `clTestMode::getTotalMachine` le plus grand numéro entendu
+  (trouvés par `findStaticFnAddr`, les mêmes symboles dans MT3 et 3DX+). `maximumTuneLinked` est vrai en AUTO :
+  eth0 est l'adresse du PC même seul, une borne qui démarre plus tard rejoint.
+- Vérifié ici avec 3 copies (dossiers d'écriture séparés) : bornes 1, 2, 3 dans l'ordre de démarrage, TOTAL MACHINE
+  3, PCB ID 0/1/2, le jeu démarre. Pas essayé entre deux bornes (les copies d'un PC ont la même adresse, le lien du
+  jeu ne peut pas s'y faire) ; le pare-feu doit laisser passer UDP 50766 pour linuxloader.exe.
+
 ## Diagnostic temporaire
 Tout retiré le 19/10 (hooks SRTV, captures BMP, journal des trames, aides de test du picker).

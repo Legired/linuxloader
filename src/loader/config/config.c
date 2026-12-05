@@ -271,6 +271,8 @@ void setDefaultValues(EmulatorConfig *cfg)
     cfg->gsevoCrosshairAlwaysOn = 0;
     cfg->gsevoCrosshairAlwaysOff = 0;
     cfg->noCardReader = 1;
+    cfg->lanLink = 0;
+    cfg->lanLinkWait = 2500;
     strcpy(cfg->camera, "AUTO");
     strcpy(cfg->cameraPicture, "");
     cfg->stereo3d = 0;
