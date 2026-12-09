@@ -641,6 +641,8 @@ void initJvsMappings()
     gJvsMap[PLAYER_2][LA_Card2Insert] = (JVSActionMapping){JVS_CALL_SWITCH, BUTTON_4};
 }
 
+static void drivingSeat(void);
+
 /**
  * @brief Applies specific JVS mapping overrides for certain games.
  * After the default mappings are set up, this function can patch them with
@@ -749,6 +751,127 @@ void remapPerGame()
         gJvsMap[PLAYER_1][LA_GunButton] = (JVSActionMapping){JVS_CALL_SWITCH, BUTTON_3};
         gJvsMap[PLAYER_2][LA_Reload] = (JVSActionMapping){JVS_CALL_SWITCH, BUTTON_2};
         gJvsMap[PLAYER_2][LA_GunButton] = (JVSActionMapping){JVS_CALL_SWITCH, BUTTON_3};
+    }
+
+    // A race cabinet is one seat. The second player's wheel, pedals, start and coin are the generic
+    // driving map, not this cabinet. The shifter of a Lindbergh game stays: it is GearUp / GearDown,
+    // wired on player 2's switches, and the settings page shows it under those names.
+    if (gameType == DRIVING)
+        drivingSeat();
+}
+
+static void unmapAction(JVSPlayer player, LogicalAction action)
+{
+    gJvsMap[player][action] = (JVSActionMapping){JVS_CALL_NONE, NONE};
+}
+
+static int outrunCabinet(void)
+{
+    return gId == OUTRUN_2_SP_SDX_SBMB || gId == OUTRUN_2_SP_SDX_SBMB_REVA || gId == OUTRUN_2_SP_SDX_SBMB_TEST ||
+           gId == OUTRUN_2_SP_SDX_SBMB_REVA_TEST || gId == OUTRUN_2_SP_SDX_SBMB_REVA_TEST2;
+}
+
+// Drop the actions this cabinet does not read, so the settings page lists the buttons the game names.
+static void drivingSeat(void)
+{
+    static const LogicalAction secondSeat[] = {LA_Steer,        LA_Gas,         LA_Brake,    LA_Gas_Digital, LA_Brake_Digital,
+                                               LA_Steer_Left,   LA_Steer_Right, LA_Start,    LA_Service,     LA_Coin};
+    for (int i = 0; i < (int)(sizeof secondSeat / sizeof secondSeat[0]); i++)
+        unmapAction(PLAYER_2, secondSeat[i]);
+    unmapAction(PLAYER_1, LA_Card1Insert);
+    unmapAction(PLAYER_2, LA_Card2Insert);
+
+    if (outrunCabinet() || gId == SEGA_RACE_TV_SBPF)
+    {
+        unmapAction(PLAYER_1, LA_Up);
+        unmapAction(PLAYER_1, LA_Down);
+        unmapAction(PLAYER_1, LA_Left);
+        unmapAction(PLAYER_1, LA_Right);
+        unmapAction(PLAYER_1, LA_Boost);
+        unmapAction(PLAYER_2, LA_Boost);
+        unmapAction(PLAYER_1, LA_BoostRight);
+        unmapAction(PLAYER_1, LA_CardInsert);
+        unmapAction(PLAYER_1, LA_MusicChange);
+    }
+    else if (gGrp == GROUP_ID4_EXP || gGrp == GROUP_ID4_JAP || gGrp == GROUP_ID5)
+    {
+        unmapAction(PLAYER_1, LA_Up);
+        unmapAction(PLAYER_1, LA_Down);
+        unmapAction(PLAYER_1, LA_Left);
+        unmapAction(PLAYER_1, LA_Right);
+        unmapAction(PLAYER_1, LA_Boost);
+        unmapAction(PLAYER_2, LA_Boost);
+        unmapAction(PLAYER_1, LA_BoostRight);
+        unmapAction(PLAYER_1, LA_MusicChange);
+    }
+    else if (gId == R_TUNED_SBQW)
+    {
+        unmapAction(PLAYER_1, LA_Up);
+        unmapAction(PLAYER_1, LA_Down);
+        unmapAction(PLAYER_1, LA_Left);
+        unmapAction(PLAYER_1, LA_Right);
+        unmapAction(PLAYER_1, LA_MusicChange);
+    }
+    else if (gGrp == GROUP_HUMMER)
+    {
+        unmapAction(PLAYER_1, LA_Up);
+        unmapAction(PLAYER_1, LA_Down);
+        unmapAction(PLAYER_1, LA_Left);
+        unmapAction(PLAYER_1, LA_Right);
+        unmapAction(PLAYER_1, LA_CardInsert);
+        unmapAction(PLAYER_1, LA_MusicChange);
+        unmapAction(PLAYER_1, LA_BoostRight);
+    }
+    else if (gGrp == GROUP_DEAD_HEAT)
+    {
+        unmapAction(PLAYER_1, LA_Left);
+        unmapAction(PLAYER_1, LA_Right);
+        unmapAction(PLAYER_1, LA_MusicChange);
+        unmapAction(PLAYER_1, LA_BoostRight);
+    }
+    else if (gId == TOKYO_COP)
+    {
+        unmapAction(PLAYER_1, LA_Up);
+        unmapAction(PLAYER_1, LA_Down);
+        unmapAction(PLAYER_1, LA_Left);
+        unmapAction(PLAYER_1, LA_Right);
+        unmapAction(PLAYER_1, LA_GearUp);
+        unmapAction(PLAYER_1, LA_GearDown);
+        unmapAction(PLAYER_2, LA_GearUp);
+        unmapAction(PLAYER_2, LA_GearDown);
+        unmapAction(PLAYER_1, LA_Boost);
+        unmapAction(PLAYER_2, LA_Boost);
+        unmapAction(PLAYER_1, LA_BoostRight);
+        unmapAction(PLAYER_1, LA_CardInsert);
+    }
+    else if (gId == GAELCO_TUNING_RACE)
+    {
+        unmapAction(PLAYER_1, LA_Up);
+        unmapAction(PLAYER_1, LA_Down);
+        unmapAction(PLAYER_1, LA_Left);
+        unmapAction(PLAYER_1, LA_Right);
+        unmapAction(PLAYER_2, LA_GearUp);
+        unmapAction(PLAYER_2, LA_GearDown);
+        unmapAction(PLAYER_1, LA_Boost);
+        unmapAction(PLAYER_2, LA_Boost);
+        unmapAction(PLAYER_1, LA_BoostRight);
+        unmapAction(PLAYER_1, LA_CardInsert);
+    }
+    else if (gId == CRUISN_BLAST)
+    {
+        // BUTTON_2 is the view, BUTTON_3 the music, Up and Down the volume (cruisnBlast.c)
+        gJvsMap[PLAYER_1][LA_ViewChange] = (JVSActionMapping){JVS_CALL_SWITCH, BUTTON_2};
+        gJvsMap[PLAYER_1][LA_MusicChange] = (JVSActionMapping){JVS_CALL_SWITCH, BUTTON_3};
+        unmapAction(PLAYER_1, LA_Left);
+        unmapAction(PLAYER_1, LA_Right);
+        unmapAction(PLAYER_1, LA_GearUp);
+        unmapAction(PLAYER_1, LA_GearDown);
+        unmapAction(PLAYER_2, LA_GearUp);
+        unmapAction(PLAYER_2, LA_GearDown);
+        unmapAction(PLAYER_1, LA_Boost);
+        unmapAction(PLAYER_2, LA_Boost);
+        unmapAction(PLAYER_1, LA_BoostRight);
+        unmapAction(PLAYER_1, LA_CardInsert);
     }
 }
 
@@ -2936,6 +3059,18 @@ void sdlInputAgentList(void (*emit)(const char *name, AgentInputKind kind, void 
             emit(name, kind, context);
         }
     }
+}
+
+bool sdlInputActionMapped(const char *key)
+{
+    JVSPlayer player;
+    LogicalAction action;
+    if (!parseActionKey(key, &player, &action) || action == LA_ExitGame)
+        return true;
+    for (int p = 0; p < MAX_ENTITIES; p++)
+        if (gJvsMap[p][action].call_type != JVS_CALL_NONE)
+            return true;
+    return false;
 }
 
 // Every input the game reads, in its table's order, with the value it reads now: after the bindings, dead zones and

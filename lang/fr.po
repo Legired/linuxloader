@@ -484,6 +484,30 @@ msgstr "Boost"
 msgid "Boost right"
 msgstr "Boost droit"
 
+msgid "Interruption"
+msgstr "Interruption"
+
+msgid "Horn"
+msgstr "Klaxon"
+
+msgid "Siren"
+msgstr "Sirène"
+
+msgid "Controls test"
+msgstr "Test des commandes"
+
+msgid "Nitro"
+msgstr "Nitro"
+
+msgid "Music"
+msgstr "Musique"
+
+msgid "Volume +"
+msgstr "Volume +"
+
+msgid "Volume -"
+msgstr "Volume −"
+
 #: src/loader/gui/guiControls.cpp
 msgid "Up"
 msgstr "Haut"

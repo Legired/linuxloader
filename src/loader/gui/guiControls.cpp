@@ -180,6 +180,35 @@ const char *optionLabel(const std::string &key)
     return it != labels.end() ? tr(it->second) : nullptr;
 }
 
+// The cabinet's own word, when it is not the controls.ini key. Null keeps the usual label.
+const char *gameActionLabel(const std::string &name)
+{
+    const uint32_t id = getConfig()->crc32;
+    if ((id == WANGAN_MIDNIGHT_MT3 || id == WANGAN_MIDNIGHT_MT3DX) && name == "Boost")
+        return tr("Interruption");
+    if (id == TOKYO_COP && name == "Start")
+        return tr("Horn");
+    if (id == TOKYO_COP && name == "MusicChange")
+        return tr("Siren");
+    if (id == GAELCO_TUNING_RACE && name == "MusicChange")
+        return tr("Controls test");
+    if ((id == DEAD_HEAT_US || id == MAXIMUM_HEAT_3D || id == DEAD_HEAT_RIDERS) && name == "Boost")
+        return tr("Nitro");
+    if (id == CRUISN_BLAST && name == "MusicChange")
+        return tr("Music");
+    if (id == CRUISN_BLAST && name == "Up")
+        return tr("Volume +");
+    if (id == CRUISN_BLAST && name == "Down")
+        return tr("Volume -");
+    return nullptr;
+}
+
+const char *rowLabel(const std::string &name)
+{
+    const char *own = gameActionLabel(name);
+    return own ? own : actionLabel(name);
+}
+
 // P1_Steer -> player 1, Steer
 std::string genericName(const std::string &key, int *player)
 {
@@ -773,51 +802,42 @@ const char *sectionLabel(int section)
     return tr(labels[std::clamp(section, 0, kNumSections - 1)]);
 }
 
-// One section's rows of the device's page, under a title bar per player: the rows for all players first, then
-// player 1's, player 2's...
-void drawBindings(const std::string &section, int sectionIndex)
+// One section's rows. A race cabinet is one player, so player 2 is left out, and in a game only the
+// actions that game reads are listed, under one title.
+void drawBindings(const std::string &section, int sectionIndex, bool inGame)
 {
     std::vector<Row> &rows = g_rows[section];
     if (rows.empty())
         return;
-    std::vector<size_t> order(rows.size());
+    std::vector<size_t> order;
     for (size_t i = 0; i < rows.size(); i++)
-        order[i] = i;
-    std::stable_sort(order.begin(), order.end(), [&rows](size_t a, size_t b) {
-        int playerA = 0, playerB = 0;
-        genericName(rows[a].key, &playerA);
-        genericName(rows[b].key, &playerB);
-        return playerA < playerB;
-    });
+    {
+        int player = 0;
+        genericName(rows[i].key, &player);
+        if (player >= 2)
+            continue;
+        if (inGame && !sdlInputActionMapped(rows[i].key.c_str()))
+            continue;
+        order.push_back(i);
+    }
+    if (order.empty())
+        return;
 
     const Device &device = g_mapping.device;
-    int shownPlayer = -1;
-    bool tableOpen = false;
+    header(sectionLabel(sectionIndex));
+    bool tableOpen = ImGui::BeginTable(section.c_str(), 4, ImGuiTableFlags_SizingStretchProp);
+    if (tableOpen)
+    {
+        ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthStretch, 0.34f);
+        ImGui::TableSetupColumn("##binding", ImGuiTableColumnFlags_WidthStretch, 0.30f);
+        ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch, 0.22f);
+        ImGui::TableSetupColumn("##buttons", ImGuiTableColumnFlags_WidthFixed);
+    }
     for (size_t i : order)
     {
         Row &row = rows[i];
         int player = 0;
         const std::string name = genericName(row.key, &player);
-        if (player != shownPlayer)
-        {
-            if (tableOpen)
-                ImGui::EndTable();
-            char title[96];
-            if (player)
-                snprintf(title, sizeof(title), "%s - %s", sectionLabel(sectionIndex), format(tr("Player %d"), player).c_str());
-            else
-                snprintf(title, sizeof(title), "%s", sectionLabel(sectionIndex));
-            header(title);
-            tableOpen = ImGui::BeginTable((section + std::to_string(player)).c_str(), 4, ImGuiTableFlags_SizingStretchProp);
-            if (tableOpen)
-            {
-                ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthStretch, 0.34f);
-                ImGui::TableSetupColumn("##binding", ImGuiTableColumnFlags_WidthStretch, 0.30f);
-                ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch, 0.22f);
-                ImGui::TableSetupColumn("##buttons", ImGuiTableColumnFlags_WidthFixed);
-            }
-            shownPlayer = player;
-        }
         if (!tableOpen)
             continue;
 
@@ -825,7 +845,7 @@ void drawBindings(const std::string &section, int sectionIndex)
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         ImGui::AlignTextToFramePadding();
-        ImGui::Text("%s%s", actionLabel(name), row.dirty ? " *" : "");
+        ImGui::Text("%s%s", rowLabel(name), row.dirty ? " *" : "");
         if (ImGui::IsItemHovered())
         {
             // What an action also does in a game, which its name does not say
@@ -925,23 +945,29 @@ void drawMappingPage(bool inGame)
         ImGui::CloseCurrentPopup();
     }
 
-    // On the right: the defaults, and the game type whose actions are shown
+    // On the right: the defaults, and, before a game is running, the game type whose actions are shown.
+    // In a game the type is that game's: a driving game does not list the flying or shooting actions.
     const char *resetLabel = tr("Reset...");
     const ImGuiStyle &style = ImGui::GetStyle();
-    const float comboWidth = 180.0f * ImGui::GetFontSize() / 17.0f;
+    const float comboWidth = inGame ? 0.0f : 180.0f * ImGui::GetFontSize() / 17.0f;
     const float resetWidth = ImGui::CalcTextSize(resetLabel).x + style.FramePadding.x * 2.0f;
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - comboWidth - resetWidth - style.ItemSpacing.x);
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - comboWidth - resetWidth - (inGame ? 0.0f : style.ItemSpacing.x));
     if (ImGui::Button(resetLabel))
         ImGui::OpenPopup("##reset");
-    ImGui::SameLine();
-    ImGui::SetNextItemWidth(comboWidth);
-    if (ImGui::BeginCombo("##gametype", sectionLabel(g_section)))
+    if (!inGame)
     {
-        for (int s = 1; s < kNumSections; s++)
-            if (ImGui::Selectable(sectionLabel(s), s == g_section))
-                g_section = s;
-        ImGui::EndCombo();
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(comboWidth);
+        if (ImGui::BeginCombo("##gametype", sectionLabel(g_section)))
+        {
+            for (int s = 1; s < kNumSections; s++)
+                if (ImGui::Selectable(sectionLabel(s), s == g_section))
+                    g_section = s;
+            ImGui::EndCombo();
+        }
     }
+    else
+        g_section = defaultSection(true);
 
     const std::string section = kSections[std::clamp(g_section, 1, kNumSections - 1)];
     if (ImGui::BeginPopupModal("##reset", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar))
@@ -960,8 +986,8 @@ void drawMappingPage(bool inGame)
 
     if (ImGui::BeginChild("##bindings", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders))
     {
-        drawBindings("Common", 0);
-        drawBindings(section, g_section);
+        drawBindings("Common", 0, inGame);
+        drawBindings(section, g_section, inGame);
         if (g_rows[section].empty())
             ImGui::TextDisabled("%s", tr("This section of controls.ini is empty."));
     }
@@ -978,7 +1004,7 @@ void drawMappingPage(bool inGame)
             const std::vector<Row> &rows = g_rows[g_capture.section];
             int player = 0;
             const std::string name = g_capture.row < rows.size() ? genericName(rows[g_capture.row].key, &player) : "";
-            ImGui::Text(tr("Press an input of %s for: %s"), g_mapping.device.name.c_str(), actionLabel(name));
+            ImGui::Text(tr("Press an input of %s for: %s"), g_mapping.device.name.c_str(), rowLabel(name));
             ImGui::TextDisabled("%s", tr("Escape: cancel"));
             // A click would be the mouse's input: the mouse cancels with Escape only
             if (g_mapping.device.kind != MOUSE && ImGui::Button(tr("Cancel")))
@@ -990,13 +1016,19 @@ void drawMappingPage(bool inGame)
 }
 
 // The options of [Config]: dead zones as sliders, toggles as boxes, the rest as numbers
-void drawOptions()
+void drawOptions(bool inGame)
 {
     for (Row &row : g_configRows)
     {
+        int player = 0;
+        genericName(row.key, &player);
+        if (player >= 2)
+            continue;
+        const bool isDeadZone = row.key.size() > 9 && row.key.compare(row.key.size() - 9, 9, "_DeadZone") == 0;
+        if (inGame && isDeadZone && !sdlInputActionMapped(row.key.substr(0, row.key.size() - 9).c_str()))
+            continue;
         const char *label = optionLabel(row.key);
         const std::string shown = std::string(label ? label : row.key.c_str()) + "##" + row.key;
-        const bool isDeadZone = row.key.size() > 9 && row.key.compare(row.key.size() - 9, 9, "_DeadZone") == 0;
         const bool isToggle = row.key.size() > 7 && row.key.compare(row.key.size() - 7, 7, "_Toggle") == 0;
         if (isDeadZone)
         {
@@ -1096,20 +1128,33 @@ void drawGameInputs()
         ImGui::TextDisabled("-");
     if (inputs.empty() || !ImGui::BeginTable("##gameinputs", 2, ImGuiTableFlags_SizingStretchProp))
         return;
-    const bool twoPlayers = std::any_of(inputs.begin(), inputs.end(), [](const Input &input) { return input.player == PLAYER_2; });
+    const bool driving = getConfig()->gameType == DRIVING;
+    const bool twoPlayers = !driving && std::any_of(inputs.begin(), inputs.end(), [](const Input &input) { return input.player == PLAYER_2; });
     const int analogueMax = getJVSIO()->analogueMax > 0 ? getJVSIO()->analogueMax : 1;
     ImGui::TableSetupColumn("##action", ImGuiTableColumnFlags_WidthStretch, 0.4f);
     ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+    std::vector<std::string> shownNames;
     for (const Input &input : inputs)
     {
+        if (input.player >= PLAYER_2)
+        {
+            bool lower = false;
+            for (const Input &other : inputs)
+                lower = lower || (other.player < PLAYER_2 && other.name == input.name);
+            if (lower)
+                continue;
+        }
+        if (std::find(shownNames.begin(), shownNames.end(), input.name) != shownNames.end())
+            continue;
+        shownNames.push_back(input.name);
         ImGui::PushID((std::to_string(input.player) + input.name).c_str());
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         ImGui::AlignTextToFramePadding();
         if (twoPlayers && input.player != SYSTEM)
-            ImGui::Text("%s (%s)", actionLabel(input.name), format(tr("Player %d"), input.player).c_str());
+            ImGui::Text("%s (%s)", rowLabel(input.name), format(tr("Player %d"), input.player).c_str());
         else
-            ImGui::TextUnformatted(actionLabel(input.name));
+            ImGui::TextUnformatted(rowLabel(input.name));
         ImGui::TableSetColumnIndex(1);
         ImGui::AlignTextToFramePadding();
         if (input.kind == GAME_INPUT_ANALOGUE)
@@ -1224,7 +1269,7 @@ void drawControlsTab(bool inGame, const std::string &configFile)
     ImGui::PopTextWrapPos();
 
     header(tr("Dead zones and options"));
-    drawOptions();
+    drawOptions(inGame);
 
     drawMappingPage(inGame);
 }
