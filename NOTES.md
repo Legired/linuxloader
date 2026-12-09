@@ -3746,6 +3746,11 @@ Nouveaux jeux (build MinGW, mode agent, GPU NVIDIA, au 22/10 ; détail dans `BIL
 
   Ici, 2 copies : LINK ID 1 et 2, TOTAL 2, « network ready » nœud 1 et 2 sur 2. Pas la Rev 0 (`OUTRUN_2_SP_SDX_SBMB`,
   autres adresses).
+- Initial D 4 Export Rev B à D et Initial D 5 Export 2.0 (et Rev A) : deux sièges. Le numéro du link devient
+  `ID_SEAT` (1 ou 2, le détour de `getSeatNumber` existant), les deux adresses `ID_IP_SEAT_1` et 2 (la table du jeu,
+  patchée aussi sans `ENABLE_NETWORK_PATCHES`), eth0 l'adresse de la borne ; une borne lancée seule joue seule
+  (`ID_SEAT` S). Les autres versions (Initial D 4 japonais, sans table) n'ont pas l'option. Ici, 2 copies de chacun
+  (ID4 Export Rev D, ID5 Export 2.0) : sièges 1 et 2 lus par le jeu, les deux démarrent.
 
 ## Diagnostic temporaire
 Tout retiré le 19/10 (hooks SRTV, captures BMP, journal des trames, aides de test du picker).

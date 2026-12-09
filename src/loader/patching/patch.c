@@ -986,6 +986,38 @@ static int idGetSeatNumber(void *eeprom)
     return idSeatValue;
 }
 
+// Initial D 4 Export Rev B to D and Initial D 5 Export 2.0, [Game.<short name>] LINK = AUTO (redirections/lanLink.c): two seats. The link's
+// number is the seat (ID_SEAT 1 or 2), the two cabinets' addresses ID_IP_SEAT_1 and 2; a cabinet started alone plays
+// alone (ID_SEAT S), whatever the test menu says
+static void idLinkAuto(void)
+{
+    EmulatorConfig *config = getConfig();
+    // The versions whose seats' addresses are patched below
+    if (config->lanLink != 1 || (gId != INITIALD_4_EXP_SBNK_REVB && gId != INITIALD_4_EXP_SBNK_REVC &&
+                                 gId != INITIALD_4_EXP_SBNK_REVD && gId != INITIALD_5_EXP20_SBTS && gId != INITIALD_5_EXP20_SBTS_REVA))
+        return;
+    if (!lanLinkStart(2))
+    {
+        log_warn("Link: LINK = AUTO not applied (no network): the test menu decides");
+        return;
+    }
+    if (lanLinkStartCount() > 1 && lanLinkAddress(1) && lanLinkAddress(2))
+    {
+        struct in_addr a;
+        snprintf(config->idSeat, sizeof(config->idSeat), "%d", lanLinkCabinet());
+        a.s_addr = lanLinkAddress(1);
+        snprintf(config->idIpSeat1, sizeof(config->idIpSeat1), "%s", inet_ntoa(a));
+        a.s_addr = lanLinkAddress(2);
+        snprintf(config->idIpSeat2, sizeof(config->idIpSeat2), "%s", inet_ntoa(a));
+        log_warn("Link: AUTO: Initial D's seat %d, seats at %s and %s", lanLinkCabinet(), config->idIpSeat1, config->idIpSeat2);
+    }
+    else
+    {
+        strcpy(config->idSeat, "S");
+        log_warn("Link: AUTO: Initial D alone");
+    }
+}
+
 static void idSeatOverride(void)
 {
     const char *seat = getConfig()->idSeat;
@@ -1042,6 +1074,7 @@ int initPatch()
         id5HomeAreaFix();
         id5StoreNetworkWait();
     }
+    idLinkAuto(); // [Game.<short name>] LINK = AUTO, before the seat and its addresses are read
     if (config->gameGroup == GROUP_ID5 || config->gameGroup == GROUP_ID4_EXP || config->gameGroup == GROUP_ID4_JAP)
         idSeatOverride();
 
@@ -1640,7 +1673,7 @@ int initPatch()
             }
             detourFunction(0x08264e7a, stubRetOne); // isExistNewerSource (forces shader recompilation)
 
-            if (getConfig()->enableNetworkPatches && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
+            if ((getConfig()->enableNetworkPatches || lanLinkCabinet()) && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
             {
                 uint32_t ipSeat1, ipSeat2;
                 if (inet_pton(AF_INET, getConfig()->idIpSeat1, &ipSeat1) != 1 || inet_pton(AF_INET, getConfig()->idIpSeat2, &ipSeat2) != 1)
@@ -1720,7 +1753,7 @@ int initPatch()
             }
             detourFunction(0x08264f62, stubRetOne); // isExistNewerSource (forces shader recompilation)
 
-            if (getConfig()->enableNetworkPatches && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
+            if ((getConfig()->enableNetworkPatches || lanLinkCabinet()) && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
             {
                 uint32_t ipSeat1, ipSeat2;
                 if (inet_pton(AF_INET, getConfig()->idIpSeat1, &ipSeat1) != 1 || inet_pton(AF_INET, getConfig()->idIpSeat2, &ipSeat2) != 1)
@@ -1803,7 +1836,7 @@ int initPatch()
             }
             detourFunction(0x08266098, stubRetOne); // isExistNewerSource (forces shader recompilation)
 
-            if (getConfig()->enableNetworkPatches && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
+            if ((getConfig()->enableNetworkPatches || lanLinkCabinet()) && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
             {
                 uint32_t ipSeat1, ipSeat2;
                 if (inet_pton(AF_INET, getConfig()->idIpSeat1, &ipSeat1) != 1 || inet_pton(AF_INET, getConfig()->idIpSeat2, &ipSeat2) != 1)
@@ -2443,7 +2476,7 @@ int initPatch()
             detourFunction(0x08397224, stubRetOne);  // isExistNewerSource
             patchMemoryFromString(0x08761a7e, "00"); // Fix cutscenes
 
-            if (getConfig()->enableNetworkPatches && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
+            if ((getConfig()->enableNetworkPatches || lanLinkCabinet()) && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
             {
                 uint32_t ipSeat1, ipSeat2;
                 if (inet_pton(AF_INET, getConfig()->idIpSeat1, &ipSeat1) != 1 || inet_pton(AF_INET, getConfig()->idIpSeat2, &ipSeat2) != 1)
@@ -2545,7 +2578,7 @@ int initPatch()
             detourFunction(0x083973a4, stubRetOne);  // isExistNewerSource
             patchMemoryFromString(0x08761cce, "00"); // Fix cutscenes
 
-            if (getConfig()->enableNetworkPatches && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
+            if ((getConfig()->enableNetworkPatches || lanLinkCabinet()) && strcmp(getConfig()->idIpSeat1, "") != 0 && strcmp(getConfig()->idIpSeat2, "") != 0)
             {
                 uint32_t ipSeat1, ipSeat2;
                 if (inet_pton(AF_INET, getConfig()->idIpSeat1, &ipSeat1) != 1 || inet_pton(AF_INET, getConfig()->idIpSeat2, &ipSeat2) != 1)

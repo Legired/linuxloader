@@ -1585,8 +1585,8 @@ static const char *linkAddress(void)
         log_warn("Link on one PC: this copy's address is %s (LOCAL_LINK_ADDRESS)", address);
         return address;
     }
-    // LINK = AUTO (lanLink.c) for OutRun 2 and Hummer: this cabinet's address on the link
-    if (lanLinkCabinet() && (gGrp == GROUP_OUTRUN || gGrp == GROUP_HUMMER))
+    // LINK = AUTO (lanLink.c) for OutRun 2, Hummer, Initial D 4 Export and 5: this cabinet's address on the link
+    if (lanLinkCabinet() && (gGrp == GROUP_OUTRUN || gGrp == GROUP_HUMMER || gGrp == GROUP_ID4_EXP || gGrp == GROUP_ID5))
     {
         struct in_addr a;
         a.s_addr = lanLinkAddress(lanLinkCabinet());

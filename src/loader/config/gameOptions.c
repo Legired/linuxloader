@@ -106,11 +106,19 @@ static bool maximumHeat3d(void)
 }
 
 // [Game.<short name>] LINK = AUTO (redirections/lanLink.c): the games whose cabinet number is taken from it
+// Initial D 4 Export Rev B to D and Initial D 5 Export 2.0: the versions whose seats' addresses the loader patches
+static bool idSeatLinkGame(void)
+{
+    return crc() == INITIALD_4_EXP_SBNK_REVB || crc() == INITIALD_4_EXP_SBNK_REVC || crc() == INITIALD_4_EXP_SBNK_REVD ||
+           crc() == INITIALD_5_EXP20_SBTS || crc() == INITIALD_5_EXP20_SBTS_REVA;
+}
+
 static bool lanLinkGame(void)
 {
     return maximumTune3() || crc() == DEAD_HEAT_US || crc() == MAXIMUM_HEAT_3D || crc() == R_TUNED_SBQW ||
            crc() == TOKYO_COP || crc() == GAELCO_TUNING_RACE || crc() == CRUISN_BLAST ||
-           crc() == HUMMER_EXTREME_SBST || crc() == SEGA_RACE_TV_SBPF || crc() == OUTRUN_2_SP_SDX_SBMB_REVA;
+           crc() == HUMMER_EXTREME_SBST || crc() == SEGA_RACE_TV_SBPF || crc() == OUTRUN_2_SP_SDX_SBMB_REVA ||
+           idSeatLinkGame();
 }
 
 bool gameHasCamera(void)
