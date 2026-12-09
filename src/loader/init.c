@@ -10,6 +10,7 @@
 #include "graphics/gpuVendor.h"
 #include "hardware/lindbergh/jvs.h"
 #include "hardware/lindbergh/netOutputs.h"
+#include "hardware/lindbergh/linkSettings.h"
 #include "patching/patch.h"
 #include "patching/patchResolution.h"
 #include "hardware/lindbergh/rideBoard.h"
@@ -121,6 +122,9 @@ void initMain(char *configPath, char *controlsPath)
         MH_EnableHook(MH_ALL_HOOKS);
 #endif
 
+    // The cabinet's number and the link's size, in the settings the game and initPatch read (R-Tuned's SRAM)
+    linkSettingsApply();
+
     if (initEeprom() != 0)
         exit(1);
     log_info("EEPROM initialized");
@@ -194,6 +198,8 @@ void initMain(char *configPath, char *controlsPath)
 
     netOutputsInit();
     atexit(netOutputsShutdown);
+    // Registered after it, run before it: the wheel stopped, then the outputs' torque set to none and mame_stop
+    atexit(ffbStopAtExit);
 
     securityBoardSetDipResolution(getConfig()->width, getConfig()->height);
     log_info("Security board dip resolution set");

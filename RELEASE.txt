@@ -1,0 +1,100 @@
+Linux Loader - FFB Edition (njz3) - release notes
+==================================================
+
+Windows builds of Linux Loader with force feedback, more games and the tools of an arcade cabinet.
+A release is named linuxloader-v<upstream version>-ffbedition-<build date>-<release number>-njz3:
+the upstream version it is merged with, then this edition's own release number. Newest first.
+Configuration: README.md (linking cabinets) and the comments of a new linuxloader.ini
+(linuxloader.exe --create config <folder>).
+
+
+3.0.15 -15 (2026-11-26)
+-----------------------
+- RELEASE.txt (these notes) in the release archive. Same program as -13 and -14.
+
+3.0.15 -14 (2026-11-26)
+-----------------------
+- README.md in the release archive, with how to link cabinets: the [Network] keys, each game's
+  most cabinets, a two-cabinet example. Same program as -13.
+
+3.0.15 -13 (2026-11-25)
+-----------------------
+- Links of more than two cabinets, up to each game's most: new [Network] keys LINK_ID (this
+  cabinet's number) and LINK_CABINETS (how many cabinets run). The loader writes them into the
+  game's own settings before it starts, as its test menu would, checksums included: OutRun 2,
+  Hummer Extreme, SEGA Race TV, Initial D 4 Export and 5 Export, R-Tuned, Dead Heat, Maximum Heat
+  3D, Dead Heat Riders, Maximum Tune 3 and 3DX+, Nirin, Championship Tuning Race, Tokyo Cop,
+  Cruis'n Blast. One set of settings now serves every cabinet.
+
+3.0.15 -12 (2026-11-19)
+-----------------------
+- Force feedback stopped when a game ends (Escape, window closed, the game's exit or abort): the
+  wheel's effects stopped and released, and on the network outputs no torque then "mame_stop"
+  for the servo board games, so the wheel does not keep its last force.
+- A library of ll-deps that does not load says why in the log: the Windows error and the DLL it
+  needs (missing, or only a 64-bit copy on PATH).
+
+3.0.15 -11 (2026-11-19)
+-----------------------
+- The picture no longer turns about twice darker after closing the Tab settings (Cruis'n Blast:
+  its sRGB output was not given back).
+- Cruis'n Blast: View and Tunes work (Change view, Change music), the inputs it does not have are
+  no longer offered; its PIN pad as twelve new actions, on the numeric keypad by default; the
+  Controls page says Start is also its boost.
+
+3.0.15 -10 (2026-11-18)
+-----------------------
+- The game picker sets a game's options without launching it ("Game options (O)"), in the
+  settings file the game reads, write folder included.
+
+3.0.15 -9 (2026-11-17)
+----------------------
+- Raw Thrills' Cruis'n Blast 1.25 (the decrypted program): controls, force feedback, sound,
+  calibration and operator's menu; its link between PCs (its Network adjustment).
+
+3.0.15 -8 (2026-11-14)
+----------------------
+- Initial D no longer draws in the hidden window when the picture is rendered offscreen.
+
+3.0.15 -7 (2026-11-12)
+----------------------
+- Merged with upstream Linux Loader 3.0.15.
+
+3.0.14 (2026-10-30 to 2026-11-10, -1 to -6)
+-------------------------------------------
+- A gain for each force feedback effect in the ini.
+- Sound devices above 48 kHz no longer crash games.
+- The log says how the game ended and what crashed; LOG_FILE writes it to a file.
+- Link for the Lindbergh, Namco and Gaelco games, also several copies on one PC
+  (LOCAL_LINK_ADDRESS); Dead Heat Riders, Maximum Tune 3 and 3DX+ (its two HASP keys), Nirin.
+- Dead Heat's and Maximum Heat 3D's camera (the PC's webcam or a picture), Maximum Heat 3D in 2D.
+- OutRun 2's lamps (driver lamps L and R, BackForceFeeder's names).
+- A write folder that cannot be used never writes elsewhere.
+- Display: the screen (DISPLAY_INDEX) and the scaling filter.
+
+3.0.13 (2026-10-28 to 2026-10-30)
+---------------------------------
+- The write folder filled from templates (--seed-dir); --list-games.
+- Interface languages from lang/*.po (French included).
+- Controls page: Add and Default on each binding, what the game receives.
+- Network outputs turned on and off while the game runs; the game's window takes the foreground.
+- Joystick buttons numbered from 1 on the Controls page; a new linuxloader.ini comments each
+  setting with its default.
+
+3.0.12 (2026-10-19 to 2026-10-28): the first FFB Edition releases
+------------------------------------------------------------------
+- Force feedback: the Sega servo board (RS422) emulated on SDL wheels and vJoy, its replies;
+  the device chosen (FFB_DEVICE); Initial D 4 and 5 force feedback.
+- Network outputs, MAME style (lamps, drive board bytes), for BackForceFeeder.
+- New games: Namco's Dead Heat, Maximum Heat 3D, Nirin, Dead Heat Riders, Wangan Midnight
+  Maximum Tune 3 (with its card reader-printer) and 3DX+; Gaelco's Championship Tuning Race, Ring
+  Riders and Tokyo Cop with sound.
+- Fixes for SEGA Race TV, Initial D 4, R-Tuned, Hummer and OutRun 2; link between two cabinets.
+- Display: aspect ratios, window, full screen and borderless modes, offscreen rendering,
+  internal resolution.
+- A game picker and the Tab settings over a running game (controls, game options, display,
+  outputs); test menus through the boot program.
+- A write folder: the loader's and the games' folders only read (WRITE_DIR).
+- Real boards on the PC's COM ports; pedals on one side of an axis (vJoy).
+- Agent mode: a game driven frame by frame by another program, for automated tests.
+- Built with MSVC as well as MinGW.

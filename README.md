@@ -82,6 +82,83 @@ Please take a look at the configuration options, supported games and known issue
 
 ***NOTE*** For configuration files, check the corresponding guide for the operating system you're using: [Linux](docs/guide-linux.md) or [Windows](docs/guide-windows.md).
 
+## Linking cabinets (FFB Edition, Windows)
+
+Each cabinet is a PC running its own `linuxloader.exe`, on the same local network as the others, with its own write
+folder (`--write-dir` or `[Paths] WRITE_DIR`) holding that cabinet's game settings. The Windows firewall must let
+`linuxloader.exe` in (or be off on that network). The settings below go in the `[Network]` section of `linuxloader.ini`,
+or on the command line as `--set Network.KEY=value`.
+
+### The keys
+
+| Key | What it is |
+|:--|:--|
+| `ENABLE_NETWORK_PATCHES` | `true` for any link: the games' own addresses are replaced by the keys below. |
+| `LINK_ID` | This cabinet's number in the link, 1 for the first. Written into the game's own settings before it starts, as its test menu would (see the table). `0` (default) leaves them as they are. |
+| `LINK_CABINETS` | How many cabinets are started for this link, written likewise where the game keeps such a number. Always the number of cabinets that actually run, never the game's maximum. `0` leaves it. |
+| `OR2_IPADDRESS`, `OR2_NETMASK` | OutRun 2: this cabinet's address and its network's mask. |
+| `SRTV_IPADDRESS` | SEGA Race TV: this cabinet's address. |
+| `IP_CAB1` … `IP_CAB4` | Hummer, R-Tuned, Nirin: the cabinets' addresses in cabinet order, the same list on every cabinet. Unused ones must be free addresses (no PC's). |
+| `ID_IP_SEAT_1`, `ID_IP_SEAT_2` | Initial D 4 Export and 5 Export: the two seats of this cabinet's pair, the same on both seats. |
+| `LOCAL_LINK_ADDRESS` | A link of several copies on one PC: this copy's address, `127.0.0.2` for the first, `127.0.0.3` for the second… (up to `127.0.0.9`); each copy has its own folder, `linuxloader.ini` and write folder, and the address keys above list the copies' addresses. Empty for a cabinet on a network. |
+
+### The games
+
+| Game | Cabinets | Address keys | `LINK_ID` sets | `LINK_CABINETS` sets |
+|:--|:--|:--|:--|:--|
+| OutRun 2 SP SDX | up to 4 | `OR2_IPADDRESS` (addresses in LINK ID order: .4, .5, .6…) | LINK ID | TOTAL MACHINE |
+| Hummer Extreme | up to 4 | `IP_CAB1`–`4` | LINK ID | TOTAL MACHINE |
+| SEGA Race TV | up to 4 | `SRTV_IPADDRESS` | CABINET ID (1 = MAIN, exactly one) | — |
+| Initial D 4 Export, 5 Export | pairs of 2 seats | `ID_IP_SEAT_1`/`2` | seat (1 and 2 a pair, 3 and 4 another) | — |
+| R-Tuned | up to 4 | `IP_CAB1`–`4` | LINK ID | number of cabinets |
+| Dead Heat, Maximum Heat 3D | up to 4 | none | PCB ID | TOTAL MACHINES |
+| Dead Heat Riders | up to 4 | none | PCB ID | — (stays 4) |
+| Wangan Midnight Maximum Tune 3, 3DX+ | up to 4 | none | PcbId | TotalMachine |
+| Nirin | up to 4 | `IP_CAB1`–`4` | PCB_ID | — |
+| Gaelco Championship Tuning Race | up to 4 | none | link mode | — |
+| Ring Riders | up to 4 | none | — (the cabinets are ordered by their addresses) | — |
+| Tokyo Cop | 2 | none | link mode (1 master, 2 slave) | — |
+| Cruis'n Blast | up to 8 | none | machine ID | Network On (more than 1) |
+
+The game's settings file must already exist in the write folder (its test menu saved once): otherwise the log says "has no
+… settings yet" and nothing is written. Each write shows as a `Link: … written to …` line in the log. Settings the game
+has but the loader does not write (OutRun 2's GROUP, the Namco games' NET GROUP, Tokyo Cop's master address…) stay those
+of the test menu: set them once, the same on every cabinet.
+
+### Example: two cabinets, 192.168.1.4 and 192.168.1.5
+
+Cabinet 1:
+
+```ini
+[Network]
+ENABLE_NETWORK_PATCHES = true
+LINK_ID = 1
+LINK_CABINETS = 2
+OR2_IPADDRESS = "192.168.1.4"
+OR2_NETMASK = "255.255.255.0"
+SRTV_IPADDRESS = "192.168.1.4"
+IP_CAB1 = "192.168.1.4"
+IP_CAB2 = "192.168.1.5"
+IP_CAB3 = "192.168.1.250"
+IP_CAB4 = "192.168.1.251"
+ID_IP_SEAT_1 = "192.168.1.4"
+ID_IP_SEAT_2 = "192.168.1.5"
+```
+
+Cabinet 2: the same with `LINK_ID = 2`, and `OR2_IPADDRESS` and `SRTV_IPADDRESS` = `"192.168.1.5"`. With four cabinets
+(.4 to .7): `LINK_CABINETS = 4`, `IP_CAB3`/`IP_CAB4` = .6/.7, and cabinets 3 and 4 a second Initial D pair
+(`ID_IP_SEAT_1`/`2` = .6/.7 on those two).
+
+### Good to know
+
+- OutRun 2 waits forever when its TOTAL MACHINE is above the cabinets running (R-Tuned most likely too): keep
+  `LINK_CABINETS` exact. The Namco games wait at start (about 60 s, 300 s for Maximum Tune 3DX+), then link the cabinets
+  present.
+- Maximum Tune and Cruis'n Blast take the PC's address from the network card that carries Windows' route to the Internet:
+  it must be the cabinets' network.
+- Cruis'n Blast between PCs uses UDP 46500 and 46516–46547.
+- Every game's details (where each number lives, checksums, what each game does): `docs/Link-Cabinets.md` in the source.
+
 ## License
 
 <p xmlns:cc="http://creativecommons.org/ns#" xmlns:dct="http://purl.org/dc/terms/"><a property="dct:title" rel="cc:attributionURL" href="https://github.com/lindbergh-loader/">Linux Loader</a> by <a rel="cc:attributionURL dct:creator" property="cc:attributionName" href="https://github.com/lindbergh-loader/">Linux Loader Development Team</a> is licensed under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/?ref=chooser-v1" target="_blank" rel="license noopener noreferrer" style="display:inline-block;">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International<img style="height:22px!important;margin-left:3px;vertical-align:text-bottom;" src="https://mirrors.creativecommons.org/presskit/icons/cc.svg?ref=chooser-v1" alt=""><img style="height:22px!important;margin-left:3px;vertical-align:text-bottom;" src="https://mirrors.creativecommons.org/presskit/icons/by.svg?ref=chooser-v1" alt=""><img style="height:22px!important;margin-left:3px;vertical-align:text-bottom;" src="https://mirrors.creativecommons.org/presskit/icons/nc.svg?ref=chooser-v1" alt=""><img style="height:22px!important;margin-left:3px;vertical-align:text-bottom;" src="https://mirrors.creativecommons.org/presskit/icons/sa.svg?ref=chooser-v1" alt=""></a></p>
